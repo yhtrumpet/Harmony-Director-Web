@@ -35,9 +35,15 @@
       color: #e2e8f0;
       font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
       overscroll-behavior: none;
+      touch-action: manipulation;
+      -webkit-text-size-adjust: 100%;
       height: 100dvh;
       max-height: 100dvh;
       overflow: hidden;
+    }
+
+    button, select, input, .hw-btn, .tab-btn {
+      touch-action: manipulation;
     }
 
     /* Hardware subtle texture */
@@ -315,7 +321,7 @@
       <div class="min-w-0">
         <div class="flex items-center gap-1.5">
           <h1 class="text-xs sm:text-sm font-bold tracking-wide text-white leading-none truncate">HARMONY DIRECTOR <span class="text-cyan-400">PRO</span></h1>
-          <span id="audioStatusBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap shrink-0">タップで音声ON</span>
+          <button id="audioStatusBadge" type="button" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap shrink-0 cursor-pointer">タップで音声ON</button>
         </div>
         <p class="compact-hide-short text-[10px] text-slate-400 hidden lg:block mt-0.5">純正律・移調・カデンツ・メトロノーム・チューナー・録音統合コンソール</p>
       </div>
@@ -895,7 +901,37 @@
       let chordHoldNeedsClear = false;
       let cadenceTimerIds = [];
 
+      let iosAudioUnlocked = false;
+      let iosUnlockEl = null;
+
+      function unlockIosPlaybackSession() {
+        // 1. Safari 17+ AudioSession API: forces Web Audio onto media playback channel (bypasses iPad silent mode)
+        if (navigator.audioSession) {
+          try { navigator.audioSession.type = 'playback'; } catch (e) {}
+        }
+        // 2. Classic iOS/iPadOS Safari AVAudioSession switch via tiny silent WAV <audio> element
+        if (!iosAudioUnlocked) {
+          try {
+            if (!iosUnlockEl) {
+              iosUnlockEl = document.createElement('audio');
+              iosUnlockEl.setAttribute('playsinline', '');
+              iosUnlockEl.setAttribute('webkit-playsinline', '');
+              // 44-byte valid 1-sample silent PCM WAV
+              iosUnlockEl.src = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+            }
+            const p = iosUnlockEl.play();
+            if (p && typeof p.then === 'function') {
+              p.then(() => { iosAudioUnlocked = true; }).catch(() => {});
+            } else {
+              iosAudioUnlocked = true;
+            }
+          } catch (e) {}
+        }
+      }
+
       function ensureAudio() {
+        unlockIosPlaybackSession();
+
         if (!audioCtx) {
           const AudioContextClass = window.AudioContext || window.webkitAudioContext;
           try {
@@ -903,6 +939,7 @@
           } catch (e) {
             audioCtx = new AudioContextClass();
           }
+          audioCtx.onstatechange = updateAudioBadge;
 
           masterFilter = audioCtx.createBiquadFilter();
           masterFilter.type = 'lowpass';
@@ -927,46 +964,49 @@
           masterGain.connect(appMixBus);
           appMixBus.connect(audioCtx.destination);
 
-          // Pre-build custom PeriodicWaves for realistic HD organ / woodwind / clarinet
-          // Organ (Harmonic rich, clear beats)
-          const orgReal = new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0]);
-          const orgImag = new Float32Array([0, 1.0, 0.52, 0.30, 0.18, 0.08, 0.06, 0.02, 0.03]);
-          organWave = audioCtx.createPeriodicWave(orgReal, orgImag);
+          // Pre-build custom PeriodicWaves with safe fallback
+          try {
+            const orgReal = new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+            const orgImag = new Float32Array([0, 1.0, 0.52, 0.30, 0.18, 0.08, 0.06, 0.02, 0.03]);
+            organWave = audioCtx.createPeriodicWave(orgReal, orgImag);
 
-          // Clarinet (Odd harmonics dominant)
-          const clReal = new Float32Array([0, 0, 0, 0, 0, 0, 0, 0]);
-          const clImag = new Float32Array([0, 1.0, 0.08, 0.55, 0.05, 0.28, 0.03, 0.12]);
-          clarinetWave = audioCtx.createPeriodicWave(clReal, clImag);
+            const clReal = new Float32Array([0, 0, 0, 0, 0, 0, 0, 0]);
+            const clImag = new Float32Array([0, 1.0, 0.08, 0.55, 0.05, 0.28, 0.03, 0.12]);
+            clarinetWave = audioCtx.createPeriodicWave(clReal, clImag);
 
-          // Woodwind / Flute-like (Warm fundamental + soft 2nd/3rd)
-          const wwReal = new Float32Array([0, 0, 0, 0, 0]);
-          const wwImag = new Float32Array([0, 1.0, 0.24, 0.09, 0.03]);
-          woodwindWave = audioCtx.createPeriodicWave(wwReal, wwImag);
+            const wwReal = new Float32Array([0, 0, 0, 0, 0]);
+            const wwImag = new Float32Array([0, 1.0, 0.24, 0.09, 0.03]);
+            woodwindWave = audioCtx.createPeriodicWave(wwReal, wwImag);
+          } catch (e) {
+            organWave = null;
+            clarinetWave = null;
+            woodwindWave = null;
+          }
         }
 
-        if (audioCtx.state === 'suspended') {
-          audioCtx.resume().then(() => {
-            // Play 1-sample silent buffer to guarantee iOS/iPadOS Safari unlocks hardware audio
-            try {
-              const silentBuf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
-              const silentSrc = audioCtx.createBufferSource();
-              silentSrc.buffer = silentBuf;
-              silentSrc.connect(audioCtx.destination);
-              silentSrc.start(0);
-            } catch (e) {}
-            updateAudioBadge();
-          }).catch(() => {});
-        } else {
-          updateAudioBadge();
+        // Handle BOTH 'suspended' and iOS/iPadOS 'interrupted' states synchronously inside the gesture
+        if (audioCtx.state !== 'running') {
+          try {
+            audioCtx.resume().then(updateAudioBadge).catch(() => {});
+            const silentBuf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate || 44100);
+            const silentSrc = audioCtx.createBufferSource();
+            silentSrc.buffer = silentBuf;
+            silentSrc.connect(audioCtx.destination);
+            silentSrc.start(0);
+          } catch (e) {}
         }
+        updateAudioBadge();
       }
 
       function updateAudioBadge() {
         const badge = document.getElementById('audioStatusBadge');
         if (!badge) return;
         if (audioCtx && audioCtx.state === 'running') {
-          badge.textContent = '音声エンジン稼働中';
-          badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          badge.textContent = '音声ON';
+          badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 whitespace-nowrap shrink-0 cursor-pointer';
+        } else {
+          badge.textContent = 'タップで音声ON';
+          badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap shrink-0 cursor-pointer';
         }
       }
 
@@ -1091,7 +1131,7 @@
 
         if (state.voice === 'organ') {
           const osc = audioCtx.createOscillator();
-          osc.setPeriodicWave(organWave);
+          if (organWave) osc.setPeriodicWave(organWave); else osc.type = 'triangle';
           osc.frequency.setValueAtTime(targetFreq, now);
           osc.connect(voiceGain);
           osc.start(now);
@@ -1107,7 +1147,7 @@
           voiceGain.gain.linearRampToValueAtTime(0.55, now + 0.02);
         } else if (state.voice === 'woodwind') {
           const osc = audioCtx.createOscillator();
-          osc.setPeriodicWave(woodwindWave);
+          if (woodwindWave) osc.setPeriodicWave(woodwindWave); else osc.type = 'sine';
           osc.frequency.setValueAtTime(targetFreq, now);
           osc.connect(voiceGain);
           osc.start(now);
@@ -1115,7 +1155,7 @@
           voiceGain.gain.linearRampToValueAtTime(0.5, now + 0.045);
         } else if (state.voice === 'clarinet') {
           const osc = audioCtx.createOscillator();
-          osc.setPeriodicWave(clarinetWave);
+          if (clarinetWave) osc.setPeriodicWave(clarinetWave); else osc.type = 'square';
           osc.frequency.setValueAtTime(targetFreq, now);
           osc.connect(voiceGain);
           osc.start(now);
@@ -1168,6 +1208,20 @@
         }
 
         voiceGain.connect(masterFilter);
+
+        // If AudioContext was still waking up on iPad/iPhone first tap, guarantee gain reaches target level upon resume
+        if (audioCtx.state !== 'running') {
+          const fallbackGain = state.voice === 'sine' ? 0.55 : (state.voice === 'organ' ? 0.45 : 0.35);
+          audioCtx.resume().then(() => {
+            try {
+              const t = audioCtx.currentTime;
+              voiceGain.gain.cancelScheduledValues(t);
+              voiceGain.gain.setValueAtTime(0.0001, t);
+              voiceGain.gain.linearRampToValueAtTime(fallbackGain, t + 0.025);
+            } catch (e) {}
+            updateAudioBadge();
+          }).catch(() => {});
+        }
 
         return {
           soundingMidi,
@@ -1374,9 +1428,12 @@
         retuneAllActiveVoices();
       }
 
-      // Multi-touch pointer events on piano container
+      // Native Multi-Touch (iPad/iPhone/Chromebook/Windows Touch) + Mouse handler on piano
+      // Using passive:false touchstart prevents iPad double-tap zoom AND unlocks Safari Web Audio synchronously!
       function initPianoPointerEvents() {
         const piano = document.getElementById('piano');
+        let lastTouchTime = 0;
+        let mouseDownMidi = null;
 
         function getMidiFromPoint(x, y) {
           const el = document.elementFromPoint(x, y);
@@ -1385,42 +1442,92 @@
           return keyEl ? parseInt(keyEl.dataset.midi, 10) : null;
         }
 
-        piano.addEventListener('pointerdown', (e) => {
-          e.preventDefault();
-          const midi = getMidiFromPoint(e.clientX, e.clientY);
-          if (midi === null) return;
-          try { piano.setPointerCapture(e.pointerId); } catch (err) {}
-          pointerToMidi.set(e.pointerId, midi);
-          handleKeyPress(midi);
-        });
-
-        piano.addEventListener('pointermove', (e) => {
-          if (!pointerToMidi.has(e.pointerId)) return;
-          // In momentary mode (OFF), allow smooth glissando across keys
-          if (state.holdMode !== 'off') return;
-          e.preventDefault();
-          const newMidi = getMidiFromPoint(e.clientX, e.clientY);
-          const oldMidi = pointerToMidi.get(e.pointerId);
-          if (newMidi !== oldMidi) {
-            if (oldMidi !== null) handleKeyRelease(oldMidi);
-            if (newMidi !== null) {
-              pointerToMidi.set(e.pointerId, newMidi);
-              handleKeyPress(newMidi);
-            } else {
-              pointerToMidi.set(e.pointerId, null);
+        // --- TOUCH EVENTS (iPad, iPhone, Touchscreen Chromebook/Windows) ---
+        piano.addEventListener('touchstart', (e) => {
+          e.preventDefault(); // 100% blocks iPad double-tap zoom & long-press callout
+          lastTouchTime = Date.now();
+          ensureAudio();      // Synchronous unlock inside trusted touchstart gesture
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            const directEl = t.target && t.target.closest ? t.target.closest('[data-midi]') : null;
+            const midi = directEl ? parseInt(directEl.dataset.midi, 10) : getMidiFromPoint(t.clientX, t.clientY);
+            if (midi !== null && !isNaN(midi)) {
+              pointerToMidi.set('t_' + t.identifier, midi);
+              handleKeyPress(midi);
             }
+          }
+        }, { passive: false });
+
+        piano.addEventListener('touchmove', (e) => {
+          e.preventDefault(); // Prevents accidental page drag/bounce while sliding across keys
+          lastTouchTime = Date.now();
+          if (state.holdMode !== 'off') return;
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            const key = 't_' + t.identifier;
+            if (!pointerToMidi.has(key)) continue;
+            const newMidi = getMidiFromPoint(t.clientX, t.clientY);
+            const oldMidi = pointerToMidi.get(key);
+            if (newMidi !== oldMidi) {
+              if (oldMidi !== null) handleKeyRelease(oldMidi);
+              if (newMidi !== null) {
+                pointerToMidi.set(key, newMidi);
+                handleKeyPress(newMidi);
+              } else {
+                pointerToMidi.set(key, null);
+              }
+            }
+          }
+        }, { passive: false });
+
+        function onTouchEnd(e) {
+          e.preventDefault();
+          lastTouchTime = Date.now();
+          if (audioCtx && audioCtx.state !== 'running') ensureAudio();
+          for (let i = 0; i < e.changedTouches.length; i++) {
+            const t = e.changedTouches[i];
+            const key = 't_' + t.identifier;
+            if (!pointerToMidi.has(key)) continue;
+            const midi = pointerToMidi.get(key);
+            pointerToMidi.delete(key);
+            if (midi !== null) handleKeyRelease(midi);
+          }
+        }
+        piano.addEventListener('touchend', onTouchEnd, { passive: false });
+        piano.addEventListener('touchcancel', onTouchEnd, { passive: false });
+
+        // --- MOUSE EVENTS (PC / Mac / Chromebook trackpad) ---
+        piano.addEventListener('mousedown', (e) => {
+          if (Date.now() - lastTouchTime < 600) return; // Ignore synthetic mouse event after touch
+          if (e.button !== 0) return;
+          e.preventDefault();
+          ensureAudio();
+          const midi = getMidiFromPoint(e.clientX, e.clientY);
+          if (midi !== null) {
+            mouseDownMidi = midi;
+            handleKeyPress(midi);
           }
         });
 
-        function onPointerEnd(e) {
-          if (!pointerToMidi.has(e.pointerId)) return;
-          const midi = pointerToMidi.get(e.pointerId);
-          pointerToMidi.delete(e.pointerId);
-          if (midi !== null) handleKeyRelease(midi);
-        }
+        window.addEventListener('mousemove', (e) => {
+          if (mouseDownMidi === null) return;
+          if (state.holdMode !== 'off') return;
+          const newMidi = getMidiFromPoint(e.clientX, e.clientY);
+          if (newMidi !== mouseDownMidi) {
+            handleKeyRelease(mouseDownMidi);
+            mouseDownMidi = newMidi;
+            if (newMidi !== null) handleKeyPress(newMidi);
+          }
+        });
 
-        piano.addEventListener('pointerup', onPointerEnd);
-        piano.addEventListener('pointercancel', onPointerEnd);
+        window.addEventListener('mouseup', () => {
+          if (mouseDownMidi !== null) {
+            const m = mouseDownMidi;
+            mouseDownMidi = null;
+            handleKeyRelease(m);
+          }
+        });
+
         piano.addEventListener('contextmenu', (e) => e.preventDefault());
       }
 
@@ -2591,12 +2698,44 @@
           renderKeyboard();
         });
 
-        // Unlock audio on any first tap/touch/click on iPad/iPhone/Desktop
+        // Unlock audio synchronously on ANY first touch/click (capture phase for iOS/iPadOS Safari)
         const unlockAudio = () => {
-          if (!audioCtx || audioCtx.state === 'suspended') ensureAudio();
+          if (!audioCtx || audioCtx.state !== 'running' || !iosAudioUnlocked) {
+            ensureAudio();
+          }
         };
-        window.addEventListener('pointerdown', unlockAudio, { passive: true });
-        window.addEventListener('touchstart', unlockAudio, { passive: true });
+        document.addEventListener('touchstart', unlockAudio, { capture: true, passive: true });
+        document.addEventListener('touchend', unlockAudio, { capture: true, passive: true });
+        document.addEventListener('mousedown', unlockAudio, { capture: true, passive: true });
+        document.addEventListener('click', unlockAudio, { capture: true, passive: true });
+
+        document.getElementById('audioStatusBadge').addEventListener('click', () => {
+          ensureAudio();
+          // Play a short soft A4 confirmation chime to verify speaker output on iPad/iPhone
+          try {
+            const now = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const g = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(state.a4Pitch, now);
+            g.gain.setValueAtTime(0.001, now);
+            g.gain.linearRampToValueAtTime(0.25, now + 0.015);
+            g.gain.exponentialRampToValueAtTime(0.0001, now + 0.18);
+            osc.connect(g);
+            g.connect(appMixBus);
+            osc.start(now);
+            osc.stop(now + 0.2);
+          } catch (e) {}
+          showToast('音声エンジンを有効にしました（テスト音再生）');
+        });
+
+        // Prevent iPad/iPhone Safari pinch-zoom and double-tap zoom everywhere in the app
+        document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+        document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+        document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') updateAudioBadge();
+        });
 
         renderBeatLeds();
         renderChordPads();
