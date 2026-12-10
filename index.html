@@ -904,13 +904,23 @@
       let iosAudioUnlocked = false;
       let iosUnlockEl = null;
 
-      function unlockIosPlaybackSession() {
-        // 1. Safari 17+ AudioSession API: forces Web Audio onto media playback channel (bypasses iPad silent mode)
+      function setIosAudioSession(mode) {
         if (navigator.audioSession) {
-          try { navigator.audioSession.type = 'playback'; } catch (e) {}
+          try { navigator.audioSession.type = mode; } catch (e) {}
         }
-        // 2. Classic iOS/iPadOS Safari AVAudioSession switch via tiny silent WAV <audio> element
-        if (!iosAudioUnlocked) {
+      }
+
+      function syncIosAudioSession() {
+        const micActive = state.tunerRunning || state.recRunning || state.micChecking;
+        setIosAudioSession(micActive ? 'play-and-record' : 'playback');
+      }
+
+      function unlockIosPlaybackSession() {
+        // 1. Safari 17+ AudioSession API: use 'play-and-record' when mic is active, 'playback' otherwise
+        syncIosAudioSession();
+        const micActive = state.tunerRunning || state.recRunning || state.micChecking;
+        // 2. Classic iOS/iPadOS Safari AVAudioSession switch via tiny silent WAV <audio> element (skip while mic is active)
+        if (!iosAudioUnlocked && !micActive) {
           try {
             if (!iosUnlockEl) {
               iosUnlockEl = document.createElement('audio');
@@ -1992,8 +2002,46 @@
         tunerRafId = requestAnimationFrame(updateTunerLoop);
       }
 
+      async function requestMicStream() {
+        // CRITICAL for iPadOS/iOS 17+ WebKit (Safari & Chrome): switch AudioSession to play-and-record BEFORE getUserMedia
+        setIosAudioSession('play-and-record');
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          const e = new Error('HTTPS環境またはマイク対応ブラウザで開いてください');
+          e.name = 'NoMediaDevices';
+          throw e;
+        }
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false
+            }
+          });
+        } catch (err) {
+          // If iPadOS WebKit rejects custom audio constraints, retry with plain { audio: true }
+          if (err && err.name !== 'NotAllowedError' && err.name !== 'PermissionDeniedError') {
+            return await navigator.mediaDevices.getUserMedia({ audio: true });
+          }
+          throw err;
+        }
+      }
+
+      function formatMicError(err) {
+        const name = (err && err.name) ? err.name : 'Error';
+        if (name === 'NoMediaDevices' || name === 'SecurityError') {
+          return 'HTTPSページ（GitHub Pages等）から開いてください';
+        }
+        if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+          return 'マイク未許可（URL欄の設定 または iPad設定→ブラウザ→マイクを確認）';
+        }
+        if (name === 'NotFoundError') {
+          return 'マイクが見つかりません';
+        }
+        return `マイクエラー (${name})`;
+      }
+
       async function toggleTuner() {
-        ensureAudio();
         const btn = document.getElementById('tunerToggleBtn');
         const msg = document.getElementById('tunerStatusMsg');
         const dot = document.getElementById('tunerTabDot');
@@ -2005,6 +2053,7 @@
             tunerStream.getTracks().forEach(t => t.stop());
             tunerStream = null;
           }
+          syncIosAudioSession();
           btn.textContent = 'マイク起動';
           btn.className = 'hw-btn active-cyan px-4 py-2.5 rounded-xl text-xs font-bold shrink-0';
           dot.className = 'w-2 h-2 rounded-full bg-slate-600';
@@ -2012,29 +2061,36 @@
           return;
         }
 
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          msg.textContent = 'この環境ではマイク入力を利用できません';
-          showToast('マイク入力非対応のブラウザ環境です');
+        if (state.recRunning) {
+          showToast('録音中はチューナーを起動できません（先に録音を停止してください）');
           return;
         }
-
+        if (state.micChecking) {
+          await toggleMicCheck();
+        }
         try {
-          tunerStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+          // Request mic FIRST under play-and-record session before ensureAudio()
+          tunerStream = await requestMicStream();
+          state.tunerRunning = true;
+          ensureAudio();
+
           const src = audioCtx.createMediaStreamSource(tunerStream);
           tunerAnalyser = audioCtx.createAnalyser();
           tunerAnalyser.fftSize = 2048;
           tunerBuf = new Float32Array(tunerAnalyser.fftSize);
           src.connect(tunerAnalyser);
 
-          state.tunerRunning = true;
           btn.textContent = 'チューナー停止';
           btn.className = 'hw-btn active-rose px-4 py-2.5 rounded-xl text-xs font-bold shrink-0';
           dot.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]';
           msg.textContent = `A4 = ${state.a4Pitch.toFixed(1)} Hz 基準で測定中`;
           updateTunerLoop();
         } catch (err) {
-          msg.textContent = 'マイクの使用が許可されませんでした';
-          showToast('マイク許可が必要です');
+          state.tunerRunning = false;
+          syncIosAudioSession();
+          const detail = formatMicError(err);
+          msg.textContent = detail;
+          showToast(detail);
         }
       }
 
@@ -2092,21 +2148,16 @@
       }
 
       async function setupMicPipeline() {
-        ensureAudio();
         if (recStream) return true;
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-          showToast('このブラウザ環境ではマイク録音に対応していません');
-          document.getElementById('recStatusLabel').textContent = 'マイク非対応環境';
-          return false;
+        // iPadOS/iOS only allows one active mic stream at a time; auto-stop Tuner if running
+        if (state.tunerRunning) {
+          await toggleTuner();
+          showToast('録音のためチューナーを自動停止しました');
         }
         try {
-          recStream = await navigator.mediaDevices.getUserMedia({
-            audio: {
-              echoCancellation: false,
-              noiseSuppression: false,
-              autoGainControl: false
-            }
-          });
+          // Request mic FIRST under play-and-record session before ensureAudio()
+          recStream = await requestMicStream();
+          ensureAudio();
           recMicSrc = audioCtx.createMediaStreamSource(recStream);
           recMicGainNode = audioCtx.createGain();
           recMicGainNode.gain.value = state.micGain;
@@ -2130,8 +2181,10 @@
           startMicLevelMeter();
           return true;
         } catch (err) {
-          showToast('マイクの使用が許可されませんでした');
-          document.getElementById('recStatusLabel').textContent = 'マイク許可が必要です';
+          syncIosAudioSession();
+          const detail = formatMicError(err);
+          showToast(detail);
+          document.getElementById('recStatusLabel').textContent = detail;
           return false;
         }
       }
@@ -2177,6 +2230,7 @@
         document.getElementById('micLevelBar').style.width = '0%';
         const clip = document.getElementById('micClipBadge');
         clip.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-500';
+        syncIosAudioSession();
       }
 
       function startMicLevelMeter() {
@@ -2467,12 +2521,25 @@
         // Pitch slider & buttons
         const pitchSlider = document.getElementById('pitchSlider');
         pitchSlider.value = state.a4Pitch;
+        function syncPitchPresetHighlights() {
+          document.querySelectorAll('.pitch-preset').forEach(btn => {
+            const isMatch = Math.abs(parseFloat(btn.dataset.pitch) - state.a4Pitch) < 0.01;
+            btn.className = isMatch
+              ? 'pitch-preset text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded bg-amber-600/40 text-amber-200 border border-amber-500/40'
+              : 'pitch-preset text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300';
+          });
+        }
         function updatePitch(val) {
           state.a4Pitch = Math.max(430, Math.min(450, Math.round(val * 2) / 2));
           pitchSlider.value = state.a4Pitch;
+          syncPitchPresetHighlights();
+          if (state.tunerRunning) {
+            document.getElementById('tunerStatusMsg').textContent = `A4 = ${state.a4Pitch.toFixed(1)} Hz 基準で測定中`;
+          }
           savePrefs();
           retuneAllActiveVoices();
         }
+        syncPitchPresetHighlights();
         pitchSlider.addEventListener('input', (e) => updatePitch(parseFloat(e.target.value)));
         document.getElementById('pitchDownBtn').addEventListener('click', () => updatePitch(state.a4Pitch - 0.5));
         document.getElementById('pitchUpBtn').addEventListener('click', () => updatePitch(state.a4Pitch + 0.5));
@@ -2698,8 +2765,11 @@
           renderKeyboard();
         });
 
-        // Unlock audio synchronously on ANY first touch/click (capture phase for iOS/iPadOS Safari)
-        const unlockAudio = () => {
+        // Unlock audio synchronously on ANY first touch/click (skip mic buttons so playback session never races getUserMedia)
+        const unlockAudio = (e) => {
+          if (e && e.target && e.target.closest && e.target.closest('#tunerToggleBtn, #recToggleBtn, #micCheckBtn')) {
+            return;
+          }
           if (!audioCtx || audioCtx.state !== 'running' || !iosAudioUnlocked) {
             ensureAudio();
           }
