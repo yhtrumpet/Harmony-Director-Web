@@ -1,0 +1,2611 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Harmony Pro" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#0d1015" />
+  <title>Harmony Director Pro — 純正律・合奏トレーニングWebアプリ</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    :root {
+      --chassis-bg: #111418;
+      --panel-bg: #1a1f26;
+      --panel-border: #2a313c;
+      --oled-bg: #070d12;
+      --oled-border: #1e3346;
+      --accent-cyan: #22d3ee;
+      --accent-amber: #f59e0b;
+      --accent-emerald: #10b981;
+      --accent-rose: #f43f5e;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--chassis-bg);
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      overscroll-behavior: none;
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
+    }
+
+    /* Hardware subtle texture */
+    .chassis {
+      background: linear-gradient(180deg, #181d24 0%, #111418 100%);
+    }
+
+    .hw-panel {
+      background: linear-gradient(180deg, #1e242d 0%, #171c23 100%);
+      border: 1px solid var(--panel-border);
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.04), 0 4px 12px rgba(0,0,0,0.35);
+    }
+
+    .oled-screen {
+      background: radial-gradient(ellipse at top, #0d1c29 0%, #060b10 85%);
+      border: 1.5px solid var(--oled-border);
+      box-shadow: inset 0 2px 12px rgba(0,0,0,0.85), 0 0 16px rgba(34, 211, 238, 0.08);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Tactile hardware buttons */
+    .hw-btn {
+      background: linear-gradient(180deg, #2a323e 0%, #202630 100%);
+      border: 1px solid #384352;
+      color: #cbd5e1;
+      transition: all 0.1s ease;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: pointer;
+    }
+    .hw-btn:active {
+      transform: translateY(1px);
+    }
+    .hw-btn.active-cyan {
+      background: linear-gradient(180deg, #0891b2 0%, #0e7490 100%);
+      border-color: #22d3ee;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(34, 211, 238, 0.35);
+    }
+    .hw-btn.active-amber {
+      background: linear-gradient(180deg, #d97706 0%, #b45309 100%);
+      border-color: #fbbf24;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(245, 158, 11, 0.35);
+    }
+    .hw-btn.active-emerald {
+      background: linear-gradient(180deg, #059669 0%, #047857 100%);
+      border-color: #34d399;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.35);
+    }
+    .hw-btn.active-rose {
+      background: linear-gradient(180deg, #e11d48 0%, #be123c 100%);
+      border-color: #fb7185;
+      color: #ffffff;
+      box-shadow: 0 0 12px rgba(244, 63, 94, 0.35);
+    }
+
+    /* Range sliders */
+    input[type="range"].hw-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #0f141a;
+      height: 6px;
+      border-radius: 999px;
+      border: 1px solid #2d3748;
+      outline: none;
+    }
+    input[type="range"].hw-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: linear-gradient(180deg, #38bdf8 0%, #0284c7 100%);
+      border: 2px solid #e0f2fe;
+      cursor: pointer;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+    }
+
+    /* Keyboard styling */
+    .keyboard-shell {
+      background: #0c0f14;
+      border-top: 3px solid #2b3440;
+      box-shadow: inset 0 6px 14px rgba(0,0,0,0.75);
+      padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    .piano-container {
+      position: relative;
+      display: flex;
+      width: 100%;
+      flex: 1 1 0%;
+      min-height: 92px;
+      height: 100%;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    /* Ultra-short landscape screens (e.g. iPhone landscape) */
+    @media (max-height: 520px) {
+      .compact-hide-short { display: none !important; }
+      .piano-container { min-height: 76px; }
+    }
+
+    .white-key {
+      position: relative;
+      flex: 1 1 0%;
+      height: 100%;
+      background: linear-gradient(180deg, #f8fafc 0%, #f1f5f9 82%, #cbd5e1 100%);
+      border: 1px solid #94a3b8;
+      border-top: none;
+      border-radius: 0 0 7px 7px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 8px;
+      cursor: pointer;
+      z-index: 1;
+      transition: background 0.05s, transform 0.05s;
+      box-shadow: inset 0 -3px 0 rgba(0,0,0,0.12);
+      touch-action: none;
+    }
+
+    .white-key.is-root {
+      background: linear-gradient(180deg, #ecfeff 0%, #cffafe 85%, #a5f3fc 100%);
+    }
+
+    .white-key.pressed {
+      background: linear-gradient(180deg, #bae6fd 0%, #38bdf8 85%, #0284c7 100%);
+      transform: translateY(2px);
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.25);
+    }
+
+    .white-key.held {
+      background: linear-gradient(180deg, #fef3c7 0%, #fbbf24 85%, #d97706 100%);
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.2);
+    }
+
+    .black-key {
+      position: absolute;
+      top: 0;
+      height: 60%;
+      background: linear-gradient(180deg, #272e38 0%, #11151b 85%, #05070a 100%);
+      border: 1px solid #090c10;
+      border-top: none;
+      border-radius: 0 0 5px 5px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding-bottom: 6px;
+      cursor: pointer;
+      box-shadow: 0 4px 6px rgba(0,0,0,0.55), inset 0 -2px 2px rgba(255,255,255,0.08);
+      transition: background 0.05s, transform 0.05s;
+      touch-action: none;
+    }
+
+    .black-key.is-root {
+      border-bottom: 3px solid #22d3ee;
+    }
+
+    .black-key.pressed {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 90%, #0c4a6e 100%);
+      transform: translateY(2px);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.6);
+    }
+
+    .black-key.held {
+      background: linear-gradient(180deg, #f59e0b 0%, #b45309 90%, #78350f 100%);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.6);
+    }
+
+    .key-label-main {
+      font-size: 11px;
+      font-weight: 700;
+      color: #334155;
+      line-height: 1.1;
+      pointer-events: none;
+    }
+    .white-key.pressed .key-label-main,
+    .white-key.held .key-label-main {
+      color: #0f172a;
+    }
+    .key-label-sub {
+      font-size: 9px;
+      font-weight: 600;
+      color: #64748b;
+      line-height: 1.1;
+      pointer-events: none;
+    }
+    .black-key .key-label-main {
+      font-size: 9px;
+      color: #94a3b8;
+    }
+    .black-key.pressed .key-label-main,
+    .black-key.held .key-label-main {
+      color: #ffffff;
+    }
+
+    /* Cent badge on active keys */
+    .key-cent-badge {
+      position: absolute;
+      top: 5px;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 3px;
+      border-radius: 3px;
+      background: rgba(15, 23, 42, 0.82);
+      color: #38bdf8;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.1s;
+    }
+    .white-key.pressed .key-cent-badge,
+    .white-key.held .key-cent-badge,
+    .black-key.pressed .key-cent-badge,
+    .black-key.held .key-cent-badge {
+      opacity: 1;
+    }
+
+    /* Metronome beat LED */
+    .beat-led {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #1e293b;
+      border: 1px solid #334155;
+      transition: background 0.05s, box-shadow 0.05s;
+    }
+    .beat-led.lit-accent {
+      background: #f59e0b;
+      border-color: #fde68a;
+      box-shadow: 0 0 10px #f59e0b;
+    }
+    .beat-led.lit-normal {
+      background: #22d3ee;
+      border-color: #a5f3fc;
+      box-shadow: 0 0 10px #22d3ee;
+    }
+
+    /* Custom scrollbar for compact panels */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #111418;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body class="chassis flex flex-col h-[100dvh] max-h-[100dvh] overflow-hidden select-none">
+
+  <!-- Top Navigation / Status Bar -->
+  <header class="shrink-0 px-2.5 sm:px-3 py-1.5 border-b border-slate-800 bg-[#0d1015] flex items-center justify-between gap-2">
+    <div class="flex items-center gap-2 min-w-0">
+      <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-700 flex items-center justify-center shadow-lg shadow-cyan-900/40 shrink-0">
+        <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M9 18V5l12-2v13" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="6" cy="18" r="3"/>
+          <circle cx="18" cy="16" r="3"/>
+        </svg>
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-1.5">
+          <h1 class="text-xs sm:text-sm font-bold tracking-wide text-white leading-none truncate">HARMONY DIRECTOR <span class="text-cyan-400">PRO</span></h1>
+          <span id="audioStatusBadge" class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40 whitespace-nowrap shrink-0">タップで音声ON</span>
+        </div>
+        <p class="compact-hide-short text-[10px] text-slate-400 hidden lg:block mt-0.5">純正律・移調・カデンツ・メトロノーム・チューナー・録音統合コンソール</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button id="panicBtn" type="button" class="hw-btn active-rose px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold tracking-wider flex items-center gap-1">
+        <span>ALL OFF</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Console Area (Fits 100dvh without vertical scroll on all devices) -->
+  <main class="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 max-w-[1400px] w-full mx-auto overflow-hidden">
+
+    <!-- Row 1: OLED Display + Primary Controls -->
+    <div class="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-2">
+
+      <!-- OLED Monitor (Live Chord, Temperament, Cent Offsets) -->
+      <section class="lg:col-span-5 oled-screen rounded-xl p-2 sm:p-2.5 flex flex-col justify-between overflow-hidden">
+        <div class="flex items-start justify-between gap-2 min-w-0">
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1 flex-nowrap overflow-x-auto">
+              <span id="oledTempMode" class="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 whitespace-nowrap shrink-0">自動純正律 (AUTO JUST)</span>
+              <span id="oledKeyBadge" class="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded bg-slate-800 text-amber-300 border border-slate-700 whitespace-nowrap shrink-0">KEY: B♭</span>
+              <span id="oledTransBadge" class="text-[10px] sm:text-[11px] font-bold px-1.5 sm:px-2 py-0.5 rounded bg-slate-800 text-emerald-300 border border-slate-700 whitespace-nowrap shrink-0">実音 (C)</span>
+            </div>
+            <div class="mt-1 min-w-0">
+              <div id="oledChordName" class="text-lg sm:text-2xl font-extrabold tracking-tight text-white leading-tight truncate">---</div>
+              <div id="oledChordSub" class="text-[10px] sm:text-[11px] text-cyan-300/90 font-medium truncate">鍵盤を押すか和音パッドを選択</div>
+            </div>
+          </div>
+          <div class="text-right shrink-0">
+            <div class="text-[9px] sm:text-[10px] text-slate-400 uppercase tracking-wider">A4 Pitch</div>
+            <div id="oledPitchHz" class="text-base sm:text-lg font-bold text-amber-400 whitespace-nowrap leading-tight">442.0 <span class="text-[10px] sm:text-xs font-normal text-amber-300/70">Hz</span></div>
+          </div>
+        </div>
+
+        <!-- Active Notes & Cent Deviations (Single-line non-wrapping strip) -->
+        <div class="mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-between gap-2 min-w-0">
+          <div id="oledActiveNotes" class="flex items-center gap-1 flex-nowrap overflow-x-auto min-w-0 flex-1 h-[24px]">
+            <span class="text-[10px] sm:text-[11px] text-slate-500 whitespace-nowrap">発音中の音と純正律セント補正値がここに表示されます</span>
+          </div>
+          <button id="compareTempBtn" type="button" class="text-[10px] sm:text-[11px] font-bold px-2 py-0.5 sm:py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 transition shrink-0 whitespace-nowrap" title="和音を鳴らしたまま平均律と純正律を瞬時に聴き比べます">
+            音律比較: 純正律
+          </button>
+        </div>
+      </section>
+
+      <!-- Temperament & Pitch Panel -->
+      <section class="lg:col-span-7 hw-panel rounded-xl p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 sm:gap-2">
+        <!-- Temperament Mode + A4 Pitch -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-2 items-center">
+          <div class="sm:col-span-7">
+            <div class="compact-hide-short text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">音律 (TEMPERAMENT)</div>
+            <div class="grid grid-cols-4 gap-1" id="tempButtons">
+              <button type="button" data-temp="equal" class="hw-btn py-1 sm:py-1.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-bold">平均律</button>
+              <button type="button" data-temp="just_major" class="hw-btn py-1 sm:py-1.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-bold">純正・長</button>
+              <button type="button" data-temp="just_minor" class="hw-btn py-1 sm:py-1.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-bold">純正・短</button>
+              <button type="button" data-temp="auto_just" class="hw-btn active-cyan py-1 sm:py-1.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-bold">自動純正</button>
+            </div>
+          </div>
+
+          <div class="sm:col-span-5">
+            <div class="flex items-center justify-between mb-0.5">
+              <span class="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider">基準ピッチ (A4)</span>
+              <div class="flex gap-1">
+                <button type="button" data-pitch="440" class="pitch-preset text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">440</button>
+                <button type="button" data-pitch="442" class="pitch-preset text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded bg-amber-600/40 text-amber-200 border border-amber-500/40">442</button>
+                <button type="button" data-pitch="443" class="pitch-preset text-[9px] sm:text-[10px] px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300">443</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button id="pitchDownBtn" type="button" class="hw-btn w-7 h-7 rounded-lg text-xs font-bold">−</button>
+              <input id="pitchSlider" type="range" min="430" max="450" step="0.5" value="442" class="hw-slider flex-1" aria-label="基準ピッチ調整" />
+              <button id="pitchUpBtn" type="button" class="hw-btn w-7 h-7 rounded-lg text-xs font-bold">＋</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Key (Root) + Transpose -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-2 items-center pt-1.5 border-t border-slate-800/80">
+          <div class="sm:col-span-7">
+            <div class="compact-hide-short flex items-center justify-between mb-0.5">
+              <span class="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider">主音 / 調性 (KEY)</span>
+              <span class="text-[9px] text-slate-500 hidden sm:inline">純正律の基準＆カデンツの調</span>
+            </div>
+            <div class="grid grid-cols-12 gap-0.5 sm:gap-1" id="keyButtons">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <div class="sm:col-span-5">
+            <div class="compact-hide-short text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">移調 (TRANSPOSE)</div>
+            <div class="grid grid-cols-4 gap-1" id="transposeButtons">
+              <button type="button" data-trans="0" class="hw-btn active-emerald py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold">C (実音)</button>
+              <button type="button" data-trans="-2" class="hw-btn py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold">B♭管</button>
+              <button type="button" data-trans="3" class="hw-btn py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold">E♭管</button>
+              <button type="button" data-trans="-7" class="hw-btn py-1 sm:py-1.5 rounded-lg text-[10px] sm:text-[11px] font-bold">F管</button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Row 2: Function Tabs (Voice/Hold, Chord Cadence Pads, Metronome, Tuner, Recorder) -->
+    <section class="shrink-0 hw-panel rounded-xl overflow-hidden">
+      <!-- Tab Bar -->
+      <div class="flex items-center justify-between bg-[#14181f] border-b border-slate-800 px-1.5 sm:px-2 pt-1 gap-1 overflow-x-auto">
+        <div class="flex items-center gap-0.5 sm:gap-1" role="tablist">
+          <button type="button" data-tab="sound" class="tab-btn px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-t-lg border-b-2 border-cyan-400 text-cyan-300 bg-[#1c222b] whitespace-nowrap">
+            音色・ホールド
+          </button>
+          <button type="button" data-tab="chords" class="tab-btn px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap">
+            和音・カデンツ
+          </button>
+          <button type="button" data-tab="metronome" class="tab-btn px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap flex items-center gap-1">
+            <span>メトロノーム</span>
+            <span id="metroTabDot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+          </button>
+          <button type="button" data-tab="tuner" class="tab-btn px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap flex items-center gap-1">
+            <span>チューナー</span>
+            <span id="tunerTabDot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+          </button>
+          <button type="button" data-tab="recorder" class="tab-btn px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-t-lg border-b-2 border-transparent text-slate-400 hover:text-slate-200 whitespace-nowrap flex items-center gap-1">
+            <span>録音</span>
+            <span id="recTabDot" class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+          </button>
+        </div>
+
+        <!-- Always-Visible Quick Volume -->
+        <div class="hidden md:flex items-center gap-2 pb-1 pr-1">
+          <span class="text-[10px] text-slate-400 font-bold">VOL</span>
+          <input id="masterVolQuick" type="range" min="0" max="1" step="0.01" value="0.7" class="hw-slider w-24" aria-label="マスター音量" />
+        </div>
+      </div>
+
+      <!-- Tab Content Area (CSS Grid stack keeps height 100% fixed across all tabs & compact for 1-screen fit) -->
+      <div class="p-2 sm:p-2.5 grid items-center">
+
+        <!-- TAB 1: Voice, Hold Mode, Volume/Tone -->
+        <div id="tab-sound" class="tab-panel col-start-1 row-start-1 transition-opacity duration-150 grid grid-cols-1 md:grid-cols-12 gap-2 items-center" aria-hidden="false">
+          <div class="md:col-span-6">
+            <div class="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">音色 (VOICE)</div>
+            <div class="grid grid-cols-6 gap-1" id="voiceButtons">
+              <button type="button" data-voice="organ" class="hw-btn active-cyan py-1.5 px-0.5 rounded-lg text-[10px] sm:text-xs font-bold">オルガン</button>
+              <button type="button" data-voice="brass" class="hw-btn py-1.5 px-0.5 rounded-lg text-[10px] sm:text-xs font-bold">金管</button>
+              <button type="button" data-voice="woodwind" class="hw-btn py-1.5 px-0.5 rounded-lg text-[10px] sm:text-xs font-bold">木管</button>
+              <button type="button" data-voice="clarinet" class="hw-btn py-1.5 px-0.5 rounded-lg text-[10px] sm:text-xs font-bold">クラ</button>
+              <button type="button" data-voice="strings" class="hw-btn py-1.5 px-0.5 rounded-lg text-[10px] sm:text-xs font-bold">弦楽器</button>
+              <button type="button" data-voice="sine" class="hw-btn py-1.5 px-0.5 rounded-lg text-[10px] sm:text-xs font-bold">純音</button>
+            </div>
+          </div>
+
+          <div class="md:col-span-3">
+            <div class="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">ホールド動作 (HOLD)</div>
+            <div class="grid grid-cols-3 gap-1" id="holdButtons">
+              <button type="button" data-hold="off" class="hw-btn py-1.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-bold">OFF</button>
+              <button type="button" data-hold="toggle" class="hw-btn active-amber py-1.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-bold" title="鍵盤を押すごとにON/OFFを切り替え（ドローン・和音積み上げ向け）">トグル</button>
+              <button type="button" data-hold="chord" class="hw-btn py-1.5 px-1 rounded-lg text-[10px] sm:text-[11px] font-bold" title="指を離しても和音を維持し、次の押鍵で切り替えます">和音維持</button>
+            </div>
+          </div>
+
+          <div class="md:col-span-3 grid grid-cols-2 gap-2">
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-400 font-bold mb-1">
+                <span>音量</span>
+                <span id="volPctLabel">70%</span>
+              </div>
+              <input id="masterVolSlider" type="range" min="0" max="1" step="0.01" value="0.7" class="hw-slider w-full" aria-label="音量" />
+            </div>
+            <div>
+              <div class="flex justify-between text-[10px] text-slate-400 font-bold mb-1">
+                <span>倍音/明るさ</span>
+                <span id="tonePctLabel">65%</span>
+              </div>
+              <input id="toneSlider" type="range" min="400" max="6000" step="50" value="3200" class="hw-slider w-full" aria-label="倍音の明るさ" />
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 2: Diatonic Chord & Cadence Pads -->
+        <div id="tab-chords" class="tab-panel col-start-1 row-start-1 transition-opacity duration-150 invisible pointer-events-none opacity-0 space-y-2.5" aria-hidden="true">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-300">ワンタップ和音パッド（現在の調: <span id="padKeyLabel" class="text-amber-400">B♭</span>）</span>
+              <div class="inline-flex rounded-lg overflow-hidden border border-slate-700">
+                <button type="button" id="padModeMaj" class="px-2.5 py-1 text-[11px] font-bold bg-cyan-700 text-white">長調</button>
+                <button type="button" id="padModeMin" class="px-2.5 py-1 text-[11px] font-bold bg-slate-800 text-slate-400">短調</button>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="droneRootBtn" class="hw-btn px-2.5 py-1 rounded-lg text-[11px] font-bold">主音ドローン (1度+5度)</button>
+              <button type="button" id="cadencePlayBtn" class="hw-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-cyan-300 border-cyan-500/40">▶ カデンツ自動再生 (I→IV→V7→I)</button>
+            </div>
+          </div>
+          <div id="chordPadGrid" class="grid grid-cols-4 sm:grid-cols-8 gap-1.5">
+            <!-- Populated by JS -->
+          </div>
+        </div>
+
+        <!-- TAB 3: Precision Metronome -->
+        <div id="tab-metronome" class="tab-panel col-start-1 row-start-1 transition-opacity duration-150 invisible pointer-events-none opacity-0" aria-hidden="true">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <!-- Start/Stop + BPM Display -->
+            <div class="md:col-span-4 flex items-center gap-2.5">
+              <button id="metroToggleBtn" type="button" class="hw-btn active-emerald px-4 py-3 rounded-xl text-xs font-extrabold tracking-wider shrink-0">
+                ▶ START
+              </button>
+              <div class="flex-1 bg-[#0b1016] border border-slate-800 rounded-xl px-3 py-1.5 flex items-center justify-between">
+                <div>
+                  <div class="text-[10px] text-slate-400 font-bold">TEMPO</div>
+                  <div class="flex items-baseline gap-1">
+                    <span id="bpmValue" class="text-2xl font-extrabold text-white">120</span>
+                    <span class="text-[10px] text-slate-400">BPM</span>
+                  </div>
+                </div>
+                <div class="flex flex-col gap-1">
+                  <div class="flex gap-1">
+                    <button type="button" data-bpm-delta="-5" class="metro-delta hw-btn px-2 py-0.5 rounded text-[11px] font-bold">-5</button>
+                    <button type="button" data-bpm-delta="-1" class="metro-delta hw-btn px-2 py-0.5 rounded text-[11px] font-bold">-1</button>
+                    <button type="button" data-bpm-delta="1" class="metro-delta hw-btn px-2 py-0.5 rounded text-[11px] font-bold">+1</button>
+                    <button type="button" data-bpm-delta="5" class="metro-delta hw-btn px-2 py-0.5 rounded text-[11px] font-bold">+5</button>
+                  </div>
+                  <button id="tapTempoBtn" type="button" class="hw-btn py-0.5 rounded text-[10px] font-bold text-amber-300 border-amber-500/30">TAP TEMPO</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- BPM Slider + Beat LEDs -->
+            <div class="md:col-span-4 space-y-2">
+              <input id="bpmSlider" type="range" min="30" max="240" step="1" value="120" class="hw-slider w-full" aria-label="テンポBPM" />
+              <div class="flex items-center justify-between">
+                <div id="beatLeds" class="flex items-center gap-2">
+                  <!-- Populated by JS -->
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <span class="text-[10px] text-slate-400 font-bold">音量</span>
+                  <input id="metroVolSlider" type="range" min="0" max="1" step="0.05" value="0.6" class="hw-slider w-20" aria-label="メトロノーム音量" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Time Sig + Subdivision + Metronome Tone -->
+            <div class="md:col-span-4 grid grid-cols-3 gap-1.5">
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 mb-1">拍子</div>
+                <select id="timeSigSelect" class="w-full bg-[#11161d] border border-slate-700 rounded-lg px-1.5 py-1.5 text-[11px] font-bold text-slate-200 focus:outline-none focus:border-cyan-400">
+                  <option value="1">1/4 拍子</option>
+                  <option value="2">2/4 拍子</option>
+                  <option value="3">3/4 拍子</option>
+                  <option value="4" selected>4/4 拍子</option>
+                  <option value="5">5/4 拍子</option>
+                  <option value="6">6/8 拍子</option>
+                  <option value="0">アクセントなし</option>
+                </select>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 mb-1">分割拍</div>
+                <select id="subdivSelect" class="w-full bg-[#11161d] border border-slate-700 rounded-lg px-1.5 py-1.5 text-[11px] font-bold text-slate-200 focus:outline-none focus:border-cyan-400">
+                  <option value="1">♩ 4分音符</option>
+                  <option value="2">♫ 8分音符</option>
+                  <option value="3">3連符</option>
+                  <option value="4">♬ 16分音符</option>
+                </select>
+              </div>
+              <div>
+                <div class="text-[10px] font-bold text-slate-400 mb-1">音色</div>
+                <select id="metroToneSelect" class="w-full bg-[#11161d] border border-slate-700 rounded-lg px-1.5 py-1.5 text-[11px] font-bold text-amber-300 focus:outline-none focus:border-amber-400">
+                  <option value="electronic_high">電子音 (高・強)</option>
+                  <option value="electronic_std">電子音 (標準)</option>
+                  <option value="woodblock">ウッドブロック</option>
+                  <option value="rimshot">リムショット</option>
+                  <option value="bell">ベル / チャイム</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 4: Realtime Microphone Tuner -->
+        <div id="tab-tuner" class="tab-panel col-start-1 row-start-1 transition-opacity duration-150 invisible pointer-events-none opacity-0" aria-hidden="true">
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-3 items-center">
+            <div class="md:col-span-3 flex items-center gap-2.5">
+              <button id="tunerToggleBtn" type="button" class="hw-btn active-cyan px-4 py-2.5 rounded-xl text-xs font-bold shrink-0">
+                マイク起動
+              </button>
+              <div id="tunerStatusMsg" class="text-[11px] text-slate-400 leading-snug">
+                マイクを許可すると楽器の音程をリアルタイム測定します
+              </div>
+            </div>
+
+            <div class="md:col-span-9 oled-screen rounded-xl px-4 py-2.5 flex flex-col sm:flex-row items-center gap-4">
+              <div class="flex items-baseline gap-2 min-w-[110px] justify-center sm:justify-start">
+                <span id="tunerNote" class="text-3xl font-extrabold text-white">--</span>
+                <span id="tunerHz" class="text-xs text-slate-400">--- Hz</span>
+              </div>
+
+              <!-- Cent Meter -->
+              <div class="flex-1 w-full">
+                <div class="flex justify-between text-[10px] text-slate-400 font-bold mb-1">
+                  <span>-50 ct (低い)</span>
+                  <span id="tunerCentText" class="text-emerald-400 font-extrabold">0 ct</span>
+                  <span>+50 ct (高い)</span>
+                </div>
+                <div class="relative h-4 bg-slate-900 rounded-full border border-slate-700 overflow-hidden">
+                  <div class="absolute left-1/2 top-0 bottom-0 w-0.5 bg-emerald-400/70 -translate-x-1/2"></div>
+                  <div class="absolute left-[45%] right-[45%] top-0 bottom-0 bg-emerald-500/15"></div>
+                  <div id="tunerNeedle" class="absolute top-0.5 bottom-0.5 w-3 rounded-full bg-cyan-400 shadow-[0_0_8px_#22d3ee] transition-all duration-75" style="left: calc(50% - 6px);"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB 5: Practice Audio Recorder with Adjustable Mic Gain -->
+        <div id="tab-recorder" class="tab-panel col-start-1 row-start-1 transition-opacity duration-150 invisible pointer-events-none opacity-0" aria-hidden="true">
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-2 items-center">
+            <!-- Record Controls & Timer -->
+            <div class="lg:col-span-4 flex items-center gap-2">
+              <button id="recToggleBtn" type="button" class="hw-btn active-rose px-3 py-2 rounded-xl text-xs font-extrabold tracking-wider shrink-0 flex items-center gap-1">
+                <span id="recBtnIcon">●</span>
+                <span id="recBtnText">録音開始</span>
+              </button>
+              <div class="flex-1 bg-[#0b1016] border border-slate-800 rounded-xl px-2.5 py-1 flex items-center justify-between gap-1.5 min-w-0">
+                <div class="min-w-0">
+                  <div id="recStatusLabel" class="text-[9px] sm:text-[10px] text-slate-400 font-bold truncate">待機中 (WAV)</div>
+                  <div id="recTimer" class="text-lg font-extrabold text-white tracking-wider leading-tight">00:00</div>
+                </div>
+                <select id="recSourceSelect" class="bg-[#141a22] border border-slate-700 rounded-lg px-1 py-1 text-[10px] font-bold text-slate-200 focus:outline-none focus:border-cyan-400 shrink-0" aria-label="録音ソース">
+                  <option value="mic">マイクのみ</option>
+                  <option value="mix">マイク＋本体音</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Mic Gain Slider & Live Input Meter -->
+            <div class="lg:col-span-4 bg-[#11161d] border border-slate-800 rounded-xl px-2.5 py-1.5 space-y-1.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-bold text-slate-300">マイク入力: <span id="micGainLabel" class="text-cyan-300">100%</span></span>
+                <button id="micCheckBtn" type="button" class="text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 transition">
+                  レベル確認
+                </button>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="micGainSlider" type="range" min="0" max="2.5" step="0.05" value="1.0" class="hw-slider w-1/2" aria-label="マイク入力レベル調整" />
+                <div class="flex-1 h-2 bg-slate-950 rounded-full border border-slate-800 overflow-hidden relative">
+                  <div id="micLevelBar" class="h-full w-0 bg-gradient-to-r from-emerald-500 via-amber-400 to-rose-500 transition-[width] duration-75"></div>
+                </div>
+                <span id="micClipBadge" class="text-[9px] font-extrabold px-1 py-0.5 rounded bg-slate-800 text-slate-500">PEAK</span>
+              </div>
+            </div>
+
+            <!-- Playback & Download -->
+            <div class="sm:col-span-2 lg:col-span-4 flex flex-col gap-1">
+              <audio id="recAudioPlayer" controls class="w-full h-8 opacity-60 pointer-events-none"></audio>
+              <div class="flex items-center justify-between gap-1.5">
+                <div class="flex items-center gap-1">
+                  <span class="text-[10px] text-slate-400 font-bold">速度:</span>
+                  <button type="button" data-rate="0.75" class="rec-rate-btn hw-btn px-1.5 py-0.5 rounded text-[10px] font-bold">0.75x</button>
+                  <button type="button" data-rate="1" class="rec-rate-btn hw-btn active-cyan px-1.5 py-0.5 rounded text-[10px] font-bold">1.0x</button>
+                  <button type="button" data-rate="1.25" class="rec-rate-btn hw-btn px-1.5 py-0.5 rounded text-[10px] font-bold">1.25x</button>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button id="recDownloadBtn" type="button" disabled class="hw-btn px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-bold disabled:opacity-40 disabled:cursor-not-allowed">WAV保存</button>
+                  <button id="recClearBtn" type="button" disabled class="hw-btn px-2 py-0.5 rounded text-[10px] sm:text-[11px] font-bold text-rose-300 disabled:opacity-40 disabled:cursor-not-allowed">削除</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- Row 3: Keyboard Control Bar + Flexible Full-Height Multi-Touch Piano -->
+    <section class="flex-1 min-h-[128px] hw-panel rounded-xl overflow-hidden flex flex-col">
+      <div class="shrink-0 px-2 sm:px-3 py-1 bg-[#14181f] border-b border-slate-800 flex items-center justify-between gap-1.5 overflow-x-auto">
+        <div class="flex items-center gap-1 shrink-0">
+          <span class="text-[10px] font-bold text-slate-400 uppercase hidden sm:inline mr-0.5">オクターブ</span>
+          <button id="octDownBtn" type="button" class="hw-btn px-2 py-0.5 sm:py-1 rounded text-[11px] font-bold">◀ 低く</button>
+          <span id="octRangeLabel" class="text-[11px] sm:text-xs font-bold text-cyan-300 px-1.5 min-w-[66px] text-center">C3 – C6</span>
+          <button id="octUpBtn" type="button" class="hw-btn px-2 py-0.5 sm:py-1 rounded text-[11px] font-bold">高く ▶</button>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <div class="flex items-center gap-1">
+            <span class="text-[10px] font-bold text-slate-400 hidden sm:inline">鍵盤幅:</span>
+            <button type="button" data-octaves="1" class="oct-span-btn hw-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-[11px] font-bold sm:hidden">1 Oct</button>
+            <button type="button" data-octaves="2" class="oct-span-btn hw-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-[11px] font-bold">2 Oct</button>
+            <button type="button" data-octaves="3" class="oct-span-btn hw-btn active-cyan px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-[11px] font-bold">3 Oct</button>
+            <button type="button" data-octaves="4" class="oct-span-btn hw-btn px-1.5 sm:px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-[11px] font-bold hidden sm:inline-block">4 Oct</button>
+          </div>
+
+          <button id="labelToggleBtn" type="button" class="hw-btn px-2 py-0.5 sm:py-1 rounded text-[10px] sm:text-[11px] font-bold whitespace-nowrap">
+            表記: 英語 (C/D/E)
+          </button>
+        </div>
+      </div>
+
+      <!-- Multi-Touch Piano Surface (Auto-sizes to fill remaining 100dvh with zero page scroll) -->
+      <div class="keyboard-shell flex-1 min-h-0 flex flex-col p-1 sm:p-1.5">
+        <div id="piano" class="piano-container">
+          <!-- Keys rendered dynamically -->
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-lg bg-slate-900/95 border border-cyan-500/50 text-xs font-bold text-cyan-200 shadow-xl opacity-0 pointer-events-none transition-opacity duration-200"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ============================================================
+      // 1. CONSTANTS & MUSIC THEORY TABLES
+      // ============================================================
+      const NOTE_NAMES_EN = ['C', 'D♭', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+      const NOTE_NAMES_DO = ['ド', 'レ♭', 'レ', 'ミ♭', 'ミ', 'ファ', 'ファ♯', 'ソ', 'ラ♭', 'ラ', 'シ♭', 'シ'];
+
+      // 5-limit Just Intonation cent offsets relative to 12-TET for scale degrees 0..11
+      const JUST_MAJOR_CENTS = [
+        0.0,    // 0: Unison (1/1)
+        11.73,  // 1: m2 (16/15)
+        3.91,   // 2: M2 (9/8)
+        15.64,  // 3: m3 (6/5)
+        -13.69, // 4: M3 (5/4)
+        -1.96,  // 5: P4 (4/3)
+        -9.78,  // 6: A4 (45/32)
+        1.96,   // 7: P5 (3/2)
+        13.69,  // 8: m6 (8/5)
+        -15.64, // 9: M6 (5/3)
+        -3.91,  // 10: m7 (16/9)
+        -11.73  // 11: M7 (15/8)
+      ];
+
+      const JUST_MINOR_CENTS = [
+        0.0,    // 0: 1/1
+        11.73,  // 1: 16/15
+        3.91,   // 2: 9/8
+        15.64,  // 3: 6/5 (m3)
+        -13.69, // 4: 5/4
+        -1.96,  // 5: 4/3 (P4)
+        -9.78,  // 6: 45/32
+        1.96,   // 7: 3/2 (P5)
+        13.69,  // 8: 8/5 (m6)
+        -15.64, // 9: 5/3
+        17.60,  // 10: 9/5 (m7)
+        -11.73  // 11: 15/8 (M7)
+      ];
+
+      // Chord templates for Auto-Just chord recognition (intervals from root -> cent offset)
+      const CHORD_TEMPLATES = [
+        { name: 'Major', suffix: '', intervals: [0, 4, 7], cents: { 0: 0, 4: -13.69, 7: 1.96 } },
+        { name: 'Minor', suffix: 'm', intervals: [0, 3, 7], cents: { 0: 0, 3: 15.64, 7: 1.96 } },
+        { name: 'Dom 7th', suffix: '7', intervals: [0, 4, 7, 10], cents: { 0: 0, 4: -13.69, 7: 1.96, 10: -31.17 } },
+        { name: 'Dom 7 (no5)', suffix: '7', intervals: [0, 4, 10], cents: { 0: 0, 4: -13.69, 10: -31.17 } },
+        { name: 'Maj 7th', suffix: 'M7', intervals: [0, 4, 7, 11], cents: { 0: 0, 4: -13.69, 7: 1.96, 11: -11.73 } },
+        { name: 'Min 7th', suffix: 'm7', intervals: [0, 3, 7, 10], cents: { 0: 0, 3: 15.64, 7: 1.96, 10: 17.60 } },
+        { name: 'Sus4', suffix: 'sus4', intervals: [0, 5, 7], cents: { 0: 0, 5: -1.96, 7: 1.96 } },
+        { name: 'Dim', suffix: 'dim', intervals: [0, 3, 6], cents: { 0: 0, 3: 15.64, 6: -9.78 } },
+        { name: 'Aug', suffix: 'aug', intervals: [0, 4, 8], cents: { 0: 0, 4: -13.69, 8: -27.37 } },
+        { name: 'Major 3rd', suffix: ' (長3度)', intervals: [0, 4], cents: { 0: 0, 4: -13.69 } },
+        { name: 'Minor 3rd', suffix: ' (短3度)', intervals: [0, 3], cents: { 0: 0, 3: 15.64 } },
+        { name: 'Perfect 5th', suffix: ' (完全5度)', intervals: [0, 7], cents: { 0: 0, 7: 1.96 } },
+        { name: 'Perfect 4th', suffix: ' (完全4度)', intervals: [0, 5], cents: { 0: 0, 5: -1.96 } }
+      ];
+
+      // Diatonic chord pads
+      const DIATONIC_MAJOR = [
+        { roman: 'I', deg: 0, intervals: [0, 4, 7] },
+        { roman: 'ii', deg: 2, intervals: [0, 3, 7] },
+        { roman: 'iii', deg: 4, intervals: [0, 3, 7] },
+        { roman: 'IV', deg: 5, intervals: [0, 4, 7] },
+        { roman: 'V', deg: 7, intervals: [0, 4, 7] },
+        { roman: 'V7', deg: 7, intervals: [0, 4, 7, 10] },
+        { roman: 'vi', deg: 9, intervals: [0, 3, 7] },
+        { roman: 'I (転回)', deg: 0, intervals: [4, 7, 12] }
+      ];
+
+      const DIATONIC_MINOR = [
+        { roman: 'i', deg: 0, intervals: [0, 3, 7] },
+        { roman: 'ii°', deg: 2, intervals: [0, 3, 6] },
+        { roman: 'III', deg: 3, intervals: [0, 4, 7] },
+        { roman: 'iv', deg: 5, intervals: [0, 3, 7] },
+        { roman: 'V', deg: 7, intervals: [0, 4, 7] },
+        { roman: 'V7', deg: 7, intervals: [0, 4, 7, 10] },
+        { roman: 'VI', deg: 8, intervals: [0, 4, 7] },
+        { roman: 'VII', deg: 10, intervals: [0, 4, 7] }
+      ];
+
+      // ============================================================
+      // 2. APPLICATION STATE
+      // ============================================================
+      const state = {
+        a4Pitch: 442.0,
+        temperament: 'auto_just', // 'equal' | 'just_major' | 'just_minor' | 'auto_just'
+        compareEqual: false,      // Instant A/B toggle to Equal Temperament
+        keyRoot: 10,              // Default B♭ (10) — staple for Japanese band/orchestra
+        transpose: 0,             // Semitone shift for sounding vs written (0=C, -2=B♭, 3=E♭, -7=F)
+        voice: 'organ',           // 'organ' | 'brass' | 'woodwind' | 'clarinet' | 'strings' | 'sine'
+        holdMode: 'toggle',       // 'off' | 'toggle' | 'chord'
+        masterVolume: 0.7,
+        toneCutoff: 3200,
+        baseOctave: 3,            // Lowest visible C octave
+        octaveSpan: window.innerWidth < 640 ? 2 : 3,
+        labelMode: 'en',          // 'en' | 'do'
+        padMode: 'major',         // 'major' | 'minor'
+        activeTab: 'sound',
+
+        // Metronome
+        metroRunning: false,
+        bpm: 120,
+        beatsPerBar: 4,
+        subdivision: 1,
+        metroTone: 'electronic_high',
+        metroVolume: 0.6,
+
+        // Tuner
+        tunerRunning: false,
+
+        // Recorder
+        recRunning: false,
+        micChecking: false,
+        micGain: 1.0,
+        recSource: 'mic', // 'mic' | 'mix'
+        recPlaybackRate: 1.0
+      };
+
+      // Load saved preferences safely
+      try {
+        const saved = JSON.parse(localStorage.getItem('hd_pro_prefs_v1') || '{}');
+        if (saved.a4Pitch >= 430 && saved.a4Pitch <= 450) state.a4Pitch = saved.a4Pitch;
+        if (['equal', 'just_major', 'just_minor', 'auto_just'].includes(saved.temperament)) state.temperament = saved.temperament;
+        if (typeof saved.keyRoot === 'number' && saved.keyRoot >= 0 && saved.keyRoot < 12) state.keyRoot = saved.keyRoot;
+        if (['organ', 'brass', 'woodwind', 'clarinet', 'strings', 'sine'].includes(saved.voice)) state.voice = saved.voice;
+        if (['off', 'toggle', 'chord'].includes(saved.holdMode)) state.holdMode = saved.holdMode;
+        if (['en', 'do'].includes(saved.labelMode)) state.labelMode = saved.labelMode;
+        if (['electronic_high', 'electronic_std', 'woodblock', 'rimshot', 'bell'].includes(saved.metroTone)) state.metroTone = saved.metroTone;
+      } catch (e) { /* ignore storage errors */ }
+
+      function savePrefs() {
+        try {
+          localStorage.setItem('hd_pro_prefs_v1', JSON.stringify({
+            a4Pitch: state.a4Pitch,
+            temperament: state.temperament,
+            keyRoot: state.keyRoot,
+            voice: state.voice,
+            holdMode: state.holdMode,
+            labelMode: state.labelMode,
+            metroTone: state.metroTone
+          }));
+        } catch (e) { /* ignore */ }
+      }
+
+      // ============================================================
+      // 3. WEB AUDIO ENGINE (LOW-LATENCY POLYPHONIC SYNTH + LIMITER)
+      // ============================================================
+      let audioCtx = null;
+      let masterGain = null;
+      let masterFilter = null;
+      let compressor = null;
+      let appMixBus = null; // Sums synth + metronome for optional "マイク＋本体音" recording
+      let organWave = null;
+      let clarinetWave = null;
+      let woodwindWave = null;
+
+      // Active sounding voices keyed by MIDI note number (written MIDI before transpose)
+      const activeVoices = new Map();
+      // Currently physically held pointers -> midiNote
+      const pointerToMidi = new Map();
+      // For 'chord' hold mode: tracks physically pressed keys
+      const physicallyPressed = new Set();
+      let chordHoldNeedsClear = false;
+      let cadenceTimerIds = [];
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          try {
+            audioCtx = new AudioContextClass({ latencyHint: 'interactive' });
+          } catch (e) {
+            audioCtx = new AudioContextClass();
+          }
+
+          masterFilter = audioCtx.createBiquadFilter();
+          masterFilter.type = 'lowpass';
+          masterFilter.frequency.value = state.toneCutoff;
+          masterFilter.Q.value = 0.7;
+
+          compressor = audioCtx.createDynamicsCompressor();
+          compressor.threshold.value = -12;
+          compressor.knee.value = 18;
+          compressor.ratio.value = 6;
+          compressor.attack.value = 0.005;
+          compressor.release.value = 0.15;
+
+          masterGain = audioCtx.createGain();
+          masterGain.gain.value = state.masterVolume * 0.42;
+
+          appMixBus = audioCtx.createGain();
+          appMixBus.gain.value = 1.0;
+
+          masterFilter.connect(compressor);
+          compressor.connect(masterGain);
+          masterGain.connect(appMixBus);
+          appMixBus.connect(audioCtx.destination);
+
+          // Pre-build custom PeriodicWaves for realistic HD organ / woodwind / clarinet
+          // Organ (Harmonic rich, clear beats)
+          const orgReal = new Float32Array([0, 0, 0, 0, 0, 0, 0, 0, 0]);
+          const orgImag = new Float32Array([0, 1.0, 0.52, 0.30, 0.18, 0.08, 0.06, 0.02, 0.03]);
+          organWave = audioCtx.createPeriodicWave(orgReal, orgImag);
+
+          // Clarinet (Odd harmonics dominant)
+          const clReal = new Float32Array([0, 0, 0, 0, 0, 0, 0, 0]);
+          const clImag = new Float32Array([0, 1.0, 0.08, 0.55, 0.05, 0.28, 0.03, 0.12]);
+          clarinetWave = audioCtx.createPeriodicWave(clReal, clImag);
+
+          // Woodwind / Flute-like (Warm fundamental + soft 2nd/3rd)
+          const wwReal = new Float32Array([0, 0, 0, 0, 0]);
+          const wwImag = new Float32Array([0, 1.0, 0.24, 0.09, 0.03]);
+          woodwindWave = audioCtx.createPeriodicWave(wwReal, wwImag);
+        }
+
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().then(() => {
+            // Play 1-sample silent buffer to guarantee iOS/iPadOS Safari unlocks hardware audio
+            try {
+              const silentBuf = audioCtx.createBuffer(1, 1, audioCtx.sampleRate);
+              const silentSrc = audioCtx.createBufferSource();
+              silentSrc.buffer = silentBuf;
+              silentSrc.connect(audioCtx.destination);
+              silentSrc.start(0);
+            } catch (e) {}
+            updateAudioBadge();
+          }).catch(() => {});
+        } else {
+          updateAudioBadge();
+        }
+      }
+
+      function updateAudioBadge() {
+        const badge = document.getElementById('audioStatusBadge');
+        if (!badge) return;
+        if (audioCtx && audioCtx.state === 'running') {
+          badge.textContent = '音声エンジン稼働中';
+          badge.className = 'text-[10px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+        }
+      }
+
+      // ============================================================
+      // 4. TEMPERAMENT & AUTO-JUST CHORD ANALYSIS ENGINE
+      // ============================================================
+      function midiToEqualFreq(soundingMidi) {
+        return state.a4Pitch * Math.pow(2, (soundingMidi - 69) / 12);
+      }
+
+      function analyzeActiveChord(soundingMidis) {
+        if (soundingMidis.length === 0) {
+          return { label: '---', sub: '鍵盤を押すか和音パッドを選択', centMap: new Map() };
+        }
+
+        const uniquePCs = [...new Set(soundingMidis.map(m => ((m % 12) + 12) % 12))];
+        const lowestMidi = Math.min(...soundingMidis);
+        const bassPC = ((lowestMidi % 12) + 12) % 12;
+
+        // Effective temperament (accounting for A/B compare toggle)
+        const effTemp = state.compareEqual ? 'equal' : state.temperament;
+
+        if (effTemp === 'equal') {
+          const centMap = new Map();
+          soundingMidis.forEach(m => centMap.set(m, 0));
+          const detected = detectChordName(uniquePCs, bassPC);
+          return {
+            label: detected ? detected.display : NOTE_NAMES_EN[bassPC],
+            sub: '平均律 (Equal Temperament — 全音 0.0 ct)',
+            centMap
+          };
+        }
+
+        if (effTemp === 'just_major' || effTemp === 'just_minor') {
+          const table = effTemp === 'just_major' ? JUST_MAJOR_CENTS : JUST_MINOR_CENTS;
+          const centMap = new Map();
+          soundingMidis.forEach(m => {
+            const pc = ((m % 12) + 12) % 12;
+            const deg = (pc - state.keyRoot + 12) % 12;
+            centMap.set(m, table[deg]);
+          });
+          const detected = detectChordName(uniquePCs, bassPC);
+          return {
+            label: detected ? detected.display : NOTE_NAMES_EN[bassPC],
+            sub: `${effTemp === 'just_major' ? '純正律・長調' : '純正律・短調'} (基準: ${NOTE_NAMES_EN[state.keyRoot]})`,
+            centMap
+          };
+        }
+
+        // AUTO-JUST MODE
+        const match = detectChordTemplate(uniquePCs, bassPC);
+        const centMap = new Map();
+        if (match) {
+          soundingMidis.forEach(m => {
+            const pc = ((m % 12) + 12) % 12;
+            const iv = (pc - match.root + 12) % 12;
+            centMap.set(m, match.template.cents[iv] !== undefined ? match.template.cents[iv] : 0);
+          });
+          const invNote = match.root !== bassPC ? ` / ${NOTE_NAMES_EN[bassPC]}` : '';
+          return {
+            label: `${NOTE_NAMES_EN[match.root]}${match.template.suffix}${invNote}`,
+            sub: `自動純正律 (${match.template.name} を純正響きに補正中)`,
+            centMap
+          };
+        } else {
+          // Fallback to Just Major relative to keyRoot if unrecognized cluster or single note
+          soundingMidis.forEach(m => {
+            const pc = ((m % 12) + 12) % 12;
+            const deg = (pc - state.keyRoot + 12) % 12;
+            centMap.set(m, uniquePCs.length === 1 ? 0 : JUST_MAJOR_CENTS[deg]);
+          });
+          const label = uniquePCs.length === 1
+            ? `${NOTE_NAMES_EN[bassPC]}${Math.floor(lowestMidi / 12) - 1}`
+            : uniquePCs.map(pc => NOTE_NAMES_EN[pc]).join(' - ');
+          return {
+            label,
+            sub: uniquePCs.length === 1
+              ? `単音 (${midiToEqualFreq(lowestMidi).toFixed(1)} Hz)`
+              : `自動純正律 (調性 ${NOTE_NAMES_EN[state.keyRoot]} 基準で補正)`,
+            centMap
+          };
+        }
+      }
+
+      function detectChordTemplate(uniquePCs, bassPC) {
+        if (uniquePCs.length < 2) return null;
+        // Prefer chord whose root is the bass note, otherwise check all PCs as candidate roots
+        const candidates = [bassPC, ...uniquePCs.filter(pc => pc !== bassPC)];
+        for (const tpl of CHORD_TEMPLATES) {
+          if (tpl.intervals.length !== uniquePCs.length) continue;
+          for (const root of candidates) {
+            const allMatch = tpl.intervals.every(iv => uniquePCs.includes((root + iv) % 12));
+            if (allMatch) {
+              return { root, template: tpl };
+            }
+          }
+        }
+        return null;
+      }
+
+      function detectChordName(uniquePCs, bassPC) {
+        const match = detectChordTemplate(uniquePCs, bassPC);
+        if (!match) return null;
+        const invNote = match.root !== bassPC ? `/${NOTE_NAMES_EN[bassPC]}` : '';
+        return { display: `${NOTE_NAMES_EN[match.root]}${match.template.suffix}${invNote}` };
+      }
+
+      // ============================================================
+      // 5. VOICE CREATION, RETUNING & RELEASE
+      // ============================================================
+      function createVoiceNode(soundingMidi, initialCents) {
+        ensureAudio();
+        const now = audioCtx.currentTime;
+        const baseFreq = midiToEqualFreq(soundingMidi);
+        const targetFreq = baseFreq * Math.pow(2, initialCents / 1200);
+
+        const voiceGain = audioCtx.createGain();
+        voiceGain.gain.setValueAtTime(0.0001, now);
+
+        const oscs = [];
+        let voiceFilter = null;
+
+        if (state.voice === 'organ') {
+          const osc = audioCtx.createOscillator();
+          osc.setPeriodicWave(organWave);
+          osc.frequency.setValueAtTime(targetFreq, now);
+          osc.connect(voiceGain);
+          osc.start(now);
+          oscs.push({ osc, detuneRatio: 1 });
+          voiceGain.gain.linearRampToValueAtTime(0.45, now + 0.018);
+        } else if (state.voice === 'sine') {
+          const osc = audioCtx.createOscillator();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(targetFreq, now);
+          osc.connect(voiceGain);
+          osc.start(now);
+          oscs.push({ osc, detuneRatio: 1 });
+          voiceGain.gain.linearRampToValueAtTime(0.55, now + 0.02);
+        } else if (state.voice === 'woodwind') {
+          const osc = audioCtx.createOscillator();
+          osc.setPeriodicWave(woodwindWave);
+          osc.frequency.setValueAtTime(targetFreq, now);
+          osc.connect(voiceGain);
+          osc.start(now);
+          oscs.push({ osc, detuneRatio: 1 });
+          voiceGain.gain.linearRampToValueAtTime(0.5, now + 0.045);
+        } else if (state.voice === 'clarinet') {
+          const osc = audioCtx.createOscillator();
+          osc.setPeriodicWave(clarinetWave);
+          osc.frequency.setValueAtTime(targetFreq, now);
+          osc.connect(voiceGain);
+          osc.start(now);
+          oscs.push({ osc, detuneRatio: 1 });
+          voiceGain.gain.linearRampToValueAtTime(0.42, now + 0.035);
+        } else if (state.voice === 'brass') {
+          voiceFilter = audioCtx.createBiquadFilter();
+          voiceFilter.type = 'lowpass';
+          voiceFilter.frequency.setValueAtTime(Math.min(targetFreq * 2.2, 1600), now);
+          voiceFilter.frequency.exponentialRampToValueAtTime(Math.min(targetFreq * 5.5, 4200), now + 0.09);
+          voiceFilter.Q.value = 1.2;
+
+          const osc1 = audioCtx.createOscillator();
+          osc1.type = 'sawtooth';
+          osc1.frequency.setValueAtTime(targetFreq, now);
+
+          const osc2 = audioCtx.createOscillator();
+          osc2.type = 'triangle';
+          osc2.frequency.setValueAtTime(targetFreq, now);
+
+          osc1.connect(voiceFilter);
+          osc2.connect(voiceFilter);
+          voiceFilter.connect(voiceGain);
+
+          osc1.start(now);
+          osc2.start(now);
+          oscs.push({ osc: osc1, detuneRatio: 1 }, { osc: osc2, detuneRatio: 1 });
+          voiceGain.gain.linearRampToValueAtTime(0.32, now + 0.055);
+        } else if (state.voice === 'strings') {
+          voiceFilter = audioCtx.createBiquadFilter();
+          voiceFilter.type = 'lowpass';
+          voiceFilter.frequency.setValueAtTime(2400, now);
+
+          const osc1 = audioCtx.createOscillator();
+          osc1.type = 'sawtooth';
+          osc1.frequency.setValueAtTime(targetFreq * 0.9985, now);
+
+          const osc2 = audioCtx.createOscillator();
+          osc2.type = 'sawtooth';
+          osc2.frequency.setValueAtTime(targetFreq * 1.0015, now);
+
+          osc1.connect(voiceFilter);
+          osc2.connect(voiceFilter);
+          voiceFilter.connect(voiceGain);
+
+          osc1.start(now);
+          osc2.start(now);
+          oscs.push({ osc: osc1, detuneRatio: 0.9985 }, { osc: osc2, detuneRatio: 1.0015 });
+          voiceGain.gain.linearRampToValueAtTime(0.26, now + 0.14);
+        }
+
+        voiceGain.connect(masterFilter);
+
+        return {
+          soundingMidi,
+          oscs,
+          voiceGain,
+          voiceFilter,
+          currentCents: initialCents
+        };
+      }
+
+      function retuneAllActiveVoices() {
+        const soundingMidis = [...activeVoices.values()].map(v => v.soundingMidi);
+        const analysis = analyzeActiveChord(soundingMidis);
+
+        if (audioCtx) {
+          const now = audioCtx.currentTime;
+          activeVoices.forEach((voice) => {
+            const cents = analysis.centMap.get(voice.soundingMidi) || 0;
+            voice.currentCents = cents;
+            const freq = midiToEqualFreq(voice.soundingMidi) * Math.pow(2, cents / 1200);
+            voice.oscs.forEach(item => {
+              item.osc.frequency.setTargetAtTime(freq * item.detuneRatio, now, 0.015);
+            });
+          });
+        }
+
+        updateOledAndKeyVisuals(analysis);
+      }
+
+      function noteOn(writtenMidi, isHeldVisual = false) {
+        ensureAudio();
+        if (activeVoices.has(writtenMidi)) {
+          return;
+        }
+        const soundingMidi = writtenMidi + state.transpose;
+        const voice = createVoiceNode(soundingMidi, 0);
+        voice.isHeld = isHeldVisual;
+        activeVoices.set(writtenMidi, voice);
+        retuneAllActiveVoices();
+      }
+
+      function noteOff(writtenMidi) {
+        const voice = activeVoices.get(writtenMidi);
+        if (!voice) return;
+        activeVoices.delete(writtenMidi);
+
+        if (audioCtx) {
+          const now = audioCtx.currentTime;
+          voice.voiceGain.gain.cancelScheduledValues(now);
+          voice.voiceGain.gain.setValueAtTime(Math.max(voice.voiceGain.gain.value, 0.0001), now);
+          voice.voiceGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.09);
+          setTimeout(() => {
+            voice.oscs.forEach(item => {
+              try { item.osc.stop(); item.osc.disconnect(); } catch (e) {}
+            });
+            try { voice.voiceGain.disconnect(); } catch (e) {}
+            if (voice.voiceFilter) {
+              try { voice.voiceFilter.disconnect(); } catch (e) {}
+            }
+          }, 120);
+        }
+
+        retuneAllActiveVoices();
+      }
+
+      function allNotesOff() {
+        stopCadencePlayback();
+        [...activeVoices.keys()].forEach(midi => noteOff(midi));
+        physicallyPressed.clear();
+        pointerToMidi.clear();
+        chordHoldNeedsClear = false;
+        retuneAllActiveVoices();
+      }
+
+      // Handle interactive key press based on holdMode
+      function handleKeyPress(writtenMidi) {
+        ensureAudio();
+        if (state.holdMode === 'toggle') {
+          if (activeVoices.has(writtenMidi)) {
+            noteOff(writtenMidi);
+          } else {
+            noteOn(writtenMidi, true);
+          }
+        } else if (state.holdMode === 'chord') {
+          if (chordHoldNeedsClear && physicallyPressed.size === 0) {
+            [...activeVoices.keys()].forEach(m => noteOff(m));
+            chordHoldNeedsClear = false;
+          }
+          physicallyPressed.add(writtenMidi);
+          noteOn(writtenMidi, true);
+        } else {
+          // Hold OFF: momentary play
+          physicallyPressed.add(writtenMidi);
+          noteOn(writtenMidi, false);
+        }
+      }
+
+      function handleKeyRelease(writtenMidi) {
+        physicallyPressed.delete(writtenMidi);
+        if (state.holdMode === 'off') {
+          noteOff(writtenMidi);
+        } else if (state.holdMode === 'chord') {
+          if (physicallyPressed.size === 0 && activeVoices.size > 0) {
+            chordHoldNeedsClear = true;
+          }
+        }
+      }
+
+      // ============================================================
+      // 6. PIANO KEYBOARD RENDERING & MULTI-TOUCH HANDLERS
+      // ============================================================
+      const WHITE_PCS = [0, 2, 4, 5, 7, 9, 11];
+      const BLACK_PC_OFFSET = { 1: 0, 3: 1, 6: 3, 8: 4, 10: 5 }; // White key index within octave
+
+      function getNoteLabel(pc) {
+        return state.labelMode === 'do' ? NOTE_NAMES_DO[pc] : NOTE_NAMES_EN[pc];
+      }
+
+      function renderKeyboard() {
+        const piano = document.getElementById('piano');
+        piano.innerHTML = '';
+
+        const startMidi = (state.baseOctave + 1) * 12; // C3 = 48
+        const endMidi = startMidi + state.octaveSpan * 12; // inclusive of top C
+
+        // Count white keys
+        const whiteMidis = [];
+        const blackMidis = [];
+        for (let m = startMidi; m <= endMidi; m++) {
+          const pc = m % 12;
+          if (WHITE_PCS.includes(pc)) {
+            whiteMidis.push(m);
+          } else {
+            blackMidis.push(m);
+          }
+        }
+
+        const totalWhites = whiteMidis.length;
+        const whiteWidthPct = 100 / totalWhites;
+
+        // Map white midi -> index for black key placement
+        const whiteIndexMap = new Map();
+        whiteMidis.forEach((m, idx) => {
+          whiteIndexMap.set(m, idx);
+          const pc = m % 12;
+          const oct = Math.floor(m / 12) - 1;
+          const soundingPc = ((m + state.transpose) % 12 + 12) % 12;
+
+          const keyEl = document.createElement('div');
+          keyEl.className = 'white-key' + (soundingPc === state.keyRoot ? ' is-root' : '');
+          keyEl.dataset.midi = String(m);
+
+          const centBadge = document.createElement('span');
+          centBadge.className = 'key-cent-badge';
+          centBadge.textContent = '0';
+
+          const mainLbl = document.createElement('span');
+          mainLbl.className = 'key-label-main';
+          mainLbl.textContent = pc === 0 ? `${getNoteLabel(pc)}${oct}` : getNoteLabel(pc);
+
+          keyEl.appendChild(centBadge);
+          keyEl.appendChild(mainLbl);
+
+          if (state.transpose !== 0) {
+            const subLbl = document.createElement('span');
+            subLbl.className = 'key-label-sub';
+            subLbl.textContent = NOTE_NAMES_EN[soundingPc];
+            keyEl.appendChild(subLbl);
+          }
+
+          piano.appendChild(keyEl);
+        });
+
+        // Render black keys positioned precisely over white key boundaries
+        const blackWidthPct = whiteWidthPct * 0.64;
+        blackMidis.forEach(m => {
+          const prevWhiteIdx = whiteIndexMap.get(m - 1);
+          if (prevWhiteIdx === undefined) return;
+          const leftPct = (prevWhiteIdx + 1) * whiteWidthPct - (blackWidthPct / 2);
+          const pc = m % 12;
+          const soundingPc = ((m + state.transpose) % 12 + 12) % 12;
+
+          const keyEl = document.createElement('div');
+          keyEl.className = 'black-key' + (soundingPc === state.keyRoot ? ' is-root' : '');
+          keyEl.dataset.midi = String(m);
+          keyEl.style.left = `${leftPct}%`;
+          keyEl.style.width = `${blackWidthPct}%`;
+
+          const centBadge = document.createElement('span');
+          centBadge.className = 'key-cent-badge';
+          centBadge.textContent = '0';
+
+          const mainLbl = document.createElement('span');
+          mainLbl.className = 'key-label-main';
+          mainLbl.textContent = getNoteLabel(pc);
+
+          keyEl.appendChild(centBadge);
+          keyEl.appendChild(mainLbl);
+          piano.appendChild(keyEl);
+        });
+
+        // Update octave label
+        document.getElementById('octRangeLabel').textContent = `C${state.baseOctave} – C${state.baseOctave + state.octaveSpan}`;
+        retuneAllActiveVoices();
+      }
+
+      // Multi-touch pointer events on piano container
+      function initPianoPointerEvents() {
+        const piano = document.getElementById('piano');
+
+        function getMidiFromPoint(x, y) {
+          const el = document.elementFromPoint(x, y);
+          if (!el) return null;
+          const keyEl = el.closest('[data-midi]');
+          return keyEl ? parseInt(keyEl.dataset.midi, 10) : null;
+        }
+
+        piano.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          const midi = getMidiFromPoint(e.clientX, e.clientY);
+          if (midi === null) return;
+          try { piano.setPointerCapture(e.pointerId); } catch (err) {}
+          pointerToMidi.set(e.pointerId, midi);
+          handleKeyPress(midi);
+        });
+
+        piano.addEventListener('pointermove', (e) => {
+          if (!pointerToMidi.has(e.pointerId)) return;
+          // In momentary mode (OFF), allow smooth glissando across keys
+          if (state.holdMode !== 'off') return;
+          e.preventDefault();
+          const newMidi = getMidiFromPoint(e.clientX, e.clientY);
+          const oldMidi = pointerToMidi.get(e.pointerId);
+          if (newMidi !== oldMidi) {
+            if (oldMidi !== null) handleKeyRelease(oldMidi);
+            if (newMidi !== null) {
+              pointerToMidi.set(e.pointerId, newMidi);
+              handleKeyPress(newMidi);
+            } else {
+              pointerToMidi.set(e.pointerId, null);
+            }
+          }
+        });
+
+        function onPointerEnd(e) {
+          if (!pointerToMidi.has(e.pointerId)) return;
+          const midi = pointerToMidi.get(e.pointerId);
+          pointerToMidi.delete(e.pointerId);
+          if (midi !== null) handleKeyRelease(midi);
+        }
+
+        piano.addEventListener('pointerup', onPointerEnd);
+        piano.addEventListener('pointercancel', onPointerEnd);
+        piano.addEventListener('contextmenu', (e) => e.preventDefault());
+      }
+
+      // ============================================================
+      // 7. OLED & KEY VISUAL UPDATES
+      // ============================================================
+      function updateOledAndKeyVisuals(analysis) {
+        // Update OLED text
+        document.getElementById('oledChordName').textContent = analysis.label;
+        document.getElementById('oledChordSub').textContent = analysis.sub;
+        document.getElementById('oledPitchHz').innerHTML = `${state.a4Pitch.toFixed(1)} <span class="text-xs font-normal text-amber-300/70">Hz</span>`;
+
+        const tempLabels = {
+          equal: '平均律 (EQUAL)',
+          just_major: '純正律・長調 (JUST MAJ)',
+          just_minor: '純正律・短調 (JUST MIN)',
+          auto_just: '自動純正律 (AUTO JUST)'
+        };
+        const oledTemp = document.getElementById('oledTempMode');
+        if (state.compareEqual) {
+          oledTemp.textContent = '比較中: 平均律 (EQUAL)';
+          oledTemp.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-amber-500/20 text-amber-300 border border-amber-500/40';
+        } else {
+          oledTemp.textContent = tempLabels[state.temperament];
+          oledTemp.className = 'text-[11px] font-bold px-2 py-0.5 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/40';
+        }
+
+        document.getElementById('oledKeyBadge').textContent = `KEY: ${NOTE_NAMES_EN[state.keyRoot]}`;
+        const transMap = { 0: '実音 (C)', '-2': 'B♭管 (-2)', 3: 'E♭管 (+3)', '-7': 'F管 (-7)' };
+        document.getElementById('oledTransBadge').textContent = transMap[state.transpose] || `移調 (${state.transpose > 0 ? '+' : ''}${state.transpose})`;
+
+        const compareBtn = document.getElementById('compareTempBtn');
+        if (state.compareEqual) {
+          compareBtn.textContent = '音律比較: 平均律中 (戻す)';
+          compareBtn.className = 'text-[11px] font-bold px-2.5 py-1 rounded bg-amber-600 text-white border border-amber-400 transition shrink-0';
+        } else {
+          compareBtn.textContent = '音律比較: 平均律と聴き比べ';
+          compareBtn.className = 'text-[11px] font-bold px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 transition shrink-0';
+        }
+
+        // Render active note chips
+        const notesBox = document.getElementById('oledActiveNotes');
+        notesBox.innerHTML = '';
+        if (activeVoices.size === 0) {
+          notesBox.innerHTML = '<span class="text-[11px] text-slate-500 whitespace-nowrap">発音中の音と純正律セント補正値がここに表示されます</span>';
+        } else {
+          const sorted = [...activeVoices.entries()].sort((a, b) => a[0] - b[0]);
+          sorted.forEach(([wMidi, v]) => {
+            const pc = ((v.soundingMidi % 12) + 12) % 12;
+            const oct = Math.floor(v.soundingMidi / 12) - 1;
+            const c = v.currentCents;
+            const cStr = c === 0 ? '0.0' : (c > 0 ? `+${c.toFixed(1)}` : c.toFixed(1));
+            const colorCls = Math.abs(c) < 0.5 ? 'text-slate-300 border-slate-700' : (c < 0 ? 'text-cyan-300 border-cyan-600/60' : 'text-amber-300 border-amber-600/60');
+
+            const chip = document.createElement('span');
+            chip.className = `inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900/90 border text-[11px] font-bold whitespace-nowrap shrink-0 ${colorCls}`;
+            chip.textContent = `${NOTE_NAMES_EN[pc]}${oct} (${cStr}ct)`;
+            notesBox.appendChild(chip);
+          });
+        }
+
+        // Update keyboard key highlights & cent badges
+        document.querySelectorAll('#piano [data-midi]').forEach(keyEl => {
+          const m = parseInt(keyEl.dataset.midi, 10);
+          const v = activeVoices.get(m);
+          const badge = keyEl.querySelector('.key-cent-badge');
+          if (v) {
+            keyEl.classList.toggle('held', state.holdMode !== 'off');
+            keyEl.classList.toggle('pressed', state.holdMode === 'off');
+            if (badge) {
+              const c = v.currentCents;
+              badge.textContent = Math.abs(c) < 0.1 ? '0' : (c > 0 ? `+${Math.round(c)}` : `${Math.round(c)}`);
+            }
+          } else {
+            keyEl.classList.remove('pressed', 'held');
+          }
+        });
+      }
+
+      // ============================================================
+      // 8. CHORD & CADENCE PADS
+      // ============================================================
+      function renderChordPads() {
+        const grid = document.getElementById('chordPadGrid');
+        grid.innerHTML = '';
+        document.getElementById('padKeyLabel').textContent = NOTE_NAMES_EN[state.keyRoot];
+
+        const chords = state.padMode === 'major' ? DIATONIC_MAJOR : DIATONIC_MINOR;
+        const baseC = 48 + state.keyRoot; // Root around C3..B3
+
+        chords.forEach((ch) => {
+          const rootPc = (state.keyRoot + ch.deg) % 12;
+          const chordMidis = ch.intervals.map(iv => baseC + ch.deg + iv);
+          // Add bass octave below for rich ensemble voicing
+          const bassMidi = baseC + ch.deg - 12;
+          const fullVoicing = [bassMidi >= 36 ? bassMidi : bassMidi + 12, ...chordMidis];
+
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'hw-btn py-2.5 px-2 rounded-xl flex flex-col items-center justify-center gap-0.5 hover:border-cyan-400';
+          btn.innerHTML = `
+            <span class="text-sm font-extrabold text-white">${ch.roman}</span>
+            <span class="text-[10px] text-cyan-300 font-semibold">${NOTE_NAMES_EN[rootPc]}${ch.roman.includes('7') ? '7' : (ch.roman === ch.roman.toLowerCase() && !ch.roman.includes('°') ? 'm' : '')}</span>
+          `;
+
+          btn.addEventListener('click', () => {
+            stopCadencePlayback();
+            playChordVoicing(fullVoicing);
+          });
+
+          grid.appendChild(btn);
+        });
+      }
+
+      function playChordVoicing(soundingMidis) {
+        ensureAudio();
+        [...activeVoices.keys()].forEach(m => noteOff(m));
+        soundingMidis.forEach(sm => {
+          const writtenMidi = sm - state.transpose;
+          noteOn(writtenMidi, true);
+        });
+      }
+
+      function stopCadencePlayback() {
+        cadenceTimerIds.forEach(id => clearTimeout(id));
+        cadenceTimerIds = [];
+        const btn = document.getElementById('cadencePlayBtn');
+        if (btn) btn.textContent = '▶ カデンツ自動再生 (I→IV→V7→I)';
+      }
+
+      function playCadenceSequence() {
+        if (cadenceTimerIds.length > 0) {
+          allNotesOff();
+          return;
+        }
+        ensureAudio();
+        const btn = document.getElementById('cadencePlayBtn');
+        btn.textContent = '■ カデンツ停止';
+
+        const r = 48 + state.keyRoot;
+        const seq = state.padMode === 'major'
+          ? [
+              [r - 12, r, r + 4, r + 7],           // I
+              [r - 7, r, r + 5, r + 9],            // IV
+              [r - 5, r - 1, r + 2, r + 5, r + 7], // V7
+              [r - 12, r, r + 4, r + 7]            // I
+            ]
+          : [
+              [r - 12, r, r + 3, r + 7],           // i
+              [r - 7, r, r + 5, r + 8],            // iv
+              [r - 5, r - 1, r + 2, r + 5, r + 7], // V7
+              [r - 12, r, r + 3, r + 7]            // i
+            ];
+
+        const stepMs = 2000;
+        seq.forEach((voicing, i) => {
+          const tid = setTimeout(() => {
+            playChordVoicing(voicing);
+          }, i * stepMs);
+          cadenceTimerIds.push(tid);
+        });
+
+        const endTid = setTimeout(() => {
+          allNotesOff();
+        }, seq.length * stepMs + 500);
+        cadenceTimerIds.push(endTid);
+      }
+
+      // ============================================================
+      // 9. HIGH-PRECISION WEB AUDIO METRONOME
+      // ============================================================
+      let metroTimerId = null;
+      let nextNoteTime = 0;
+      let currentSubBeat = 0;
+      const tapTimes = [];
+
+      function renderBeatLeds() {
+        const container = document.getElementById('beatLeds');
+        container.innerHTML = '';
+        const count = state.beatsPerBar === 0 ? 4 : state.beatsPerBar;
+        for (let i = 0; i < count; i++) {
+          const led = document.createElement('div');
+          led.className = 'beat-led';
+          led.dataset.beat = String(i);
+          container.appendChild(led);
+        }
+      }
+
+      let ledOffTimer = null;
+      function flashBeatLed(beatIdx, isAccent) {
+        const leds = document.querySelectorAll('#beatLeds .beat-led');
+        clearTimeout(ledOffTimer);
+        leds.forEach((led, idx) => {
+          led.classList.remove('lit-accent', 'lit-normal');
+          if (idx === beatIdx) {
+            led.classList.add(isAccent ? 'lit-accent' : 'lit-normal');
+          }
+        });
+        const flashMs = Math.min(140, Math.max(45, (60000 / state.bpm) * 0.45));
+        ledOffTimer = setTimeout(() => {
+          leds.forEach(led => led.classList.remove('lit-accent', 'lit-normal'));
+        }, flashMs);
+      }
+
+      function scheduleMetronomeClick(time, isMainBeat, isAccent) {
+        const tone = state.metroTone;
+        const baseVol = (isMainBeat ? 0.65 : 0.32) * state.metroVolume;
+
+        if (tone === 'electronic_high') {
+          // High-pitched, piercing digital metronome beep that cuts through full ensembles
+          const osc = audioCtx.createOscillator();
+          const osc2 = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'square';
+          osc2.type = 'sine';
+          const freq = isAccent ? 3136 : (isMainBeat ? 2349 : 1760); // G7 / D7 / A6
+          osc.frequency.setValueAtTime(freq, time);
+          osc2.frequency.setValueAtTime(freq * 1.5, time);
+
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(freq, time);
+          filter.Q.value = 1.4;
+
+          gain.gain.setValueAtTime(Math.max(baseVol * 0.85, 0.001), time);
+          gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.042);
+
+          osc.connect(filter);
+          osc2.connect(filter);
+          filter.connect(gain);
+          gain.connect(appMixBus);
+          osc.start(time);
+          osc2.start(time);
+          osc.stop(time + 0.048);
+          osc2.stop(time + 0.048);
+          return;
+        }
+
+        if (tone === 'electronic_std') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(isAccent ? 1660 : (isMainBeat ? 1175 : 830), time);
+          gain.gain.setValueAtTime(Math.max(baseVol * 0.85, 0.001), time);
+          gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
+          osc.connect(gain);
+          gain.connect(appMixBus);
+          osc.start(time);
+          osc.stop(time + 0.05);
+          return;
+        }
+
+        if (tone === 'woodblock') {
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          const fStart = isAccent ? 1180 : (isMainBeat ? 860 : 640);
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(fStart * 1.18, time);
+          osc.frequency.exponentialRampToValueAtTime(fStart, time + 0.014);
+          gain.gain.setValueAtTime(Math.max(baseVol * 1.0, 0.001), time);
+          gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
+          osc.connect(gain);
+          gain.connect(appMixBus);
+          osc.start(time);
+          osc.stop(time + 0.06);
+          return;
+        }
+
+        if (tone === 'rimshot') {
+          // Crisp percussive noise burst + sharp click transient
+          const bufLen = Math.floor(audioCtx.sampleRate * 0.035);
+          const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+          const data = noiseBuf.getChannelData(0);
+          for (let i = 0; i < bufLen; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.18));
+          }
+          const noise = audioCtx.createBufferSource();
+          noise.buffer = noiseBuf;
+          const filter = audioCtx.createBiquadFilter();
+          filter.type = 'highpass';
+          filter.frequency.setValueAtTime(isAccent ? 2200 : 1400, time);
+          const nGain = audioCtx.createGain();
+          nGain.gain.setValueAtTime(Math.max(baseVol * 1.15, 0.001), time);
+          nGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.032);
+          noise.connect(filter);
+          filter.connect(nGain);
+          nGain.connect(appMixBus);
+          noise.start(time);
+
+          const body = audioCtx.createOscillator();
+          const bGain = audioCtx.createGain();
+          body.type = 'triangle';
+          body.frequency.setValueAtTime(isAccent ? 950 : 620, time);
+          body.frequency.exponentialRampToValueAtTime(240, time + 0.02);
+          bGain.gain.setValueAtTime(Math.max(baseVol * 0.6, 0.001), time);
+          bGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.025);
+          body.connect(bGain);
+          bGain.connect(appMixBus);
+          body.start(time);
+          body.stop(time + 0.028);
+          return;
+        }
+
+        // 'bell' (Bright chime)
+        const osc1 = audioCtx.createOscillator();
+        const osc2 = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const f = isAccent ? 2637 : (isMainBeat ? 1760 : 1318);
+        osc1.type = 'sine';
+        osc2.type = 'sine';
+        osc1.frequency.setValueAtTime(f, time);
+        osc2.frequency.setValueAtTime(f * 2.756, time);
+        gain.gain.setValueAtTime(Math.max(baseVol * 0.7, 0.001), time);
+        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.095);
+        osc1.connect(gain);
+        osc2.connect(gain);
+        gain.connect(appMixBus);
+        osc1.start(time);
+        osc2.start(time);
+        osc1.stop(time + 0.1);
+        osc2.stop(time + 0.1);
+      }
+
+      function metronomeScheduler() {
+        const lookaheadSec = 0.1;
+        while (nextNoteTime < audioCtx.currentTime + lookaheadSec) {
+          const totalBeats = state.beatsPerBar === 0 ? 4 : state.beatsPerBar;
+          const isMainBeat = (currentSubBeat % state.subdivision) === 0;
+          const beatNum = Math.floor(currentSubBeat / state.subdivision) % totalBeats;
+          const isAccent = isMainBeat && beatNum === 0 && state.beatsPerBar !== 0;
+
+          scheduleMetronomeClick(nextNoteTime, isMainBeat, isAccent);
+
+          if (isMainBeat) {
+            const delayMs = Math.max(0, (nextNoteTime - audioCtx.currentTime) * 1000);
+            const capturedBeat = beatNum;
+            const capturedAccent = isAccent;
+            setTimeout(() => {
+              if (state.metroRunning) flashBeatLed(capturedBeat, capturedAccent);
+            }, delayMs);
+          }
+
+          const secPerBeat = 60.0 / state.bpm;
+          nextNoteTime += secPerBeat / state.subdivision;
+          currentSubBeat = (currentSubBeat + 1) % (totalBeats * state.subdivision);
+        }
+      }
+
+      function toggleMetronome() {
+        ensureAudio();
+        const btn = document.getElementById('metroToggleBtn');
+        const dot = document.getElementById('metroTabDot');
+
+        if (state.metroRunning) {
+          state.metroRunning = false;
+          clearInterval(metroTimerId);
+          metroTimerId = null;
+          btn.textContent = '▶ START';
+          btn.className = 'hw-btn active-emerald px-4 py-3 rounded-xl text-xs font-extrabold tracking-wider shrink-0';
+          dot.className = 'w-2 h-2 rounded-full bg-slate-600';
+          document.querySelectorAll('#beatLeds .beat-led').forEach(l => l.classList.remove('lit-accent', 'lit-normal'));
+        } else {
+          state.metroRunning = true;
+          currentSubBeat = 0;
+          nextNoteTime = audioCtx.currentTime + 0.05;
+          metroTimerId = setInterval(metronomeScheduler, 25);
+          btn.textContent = '■ STOP';
+          btn.className = 'hw-btn active-rose px-4 py-3 rounded-xl text-xs font-extrabold tracking-wider shrink-0';
+          dot.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_#34d399]';
+        }
+      }
+
+      function setBpm(val) {
+        state.bpm = Math.max(30, Math.min(240, Math.round(val)));
+        document.getElementById('bpmValue').textContent = state.bpm;
+        document.getElementById('bpmSlider').value = state.bpm;
+      }
+
+      // ============================================================
+      // 10. REALTIME MICROPHONE TUNER (AUTOCORRELATION)
+      // ============================================================
+      let tunerStream = null;
+      let tunerAnalyser = null;
+      let tunerRafId = null;
+      let tunerBuf = null;
+
+      function autoCorrelate(buf, sampleRate) {
+        let rms = 0;
+        for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
+        rms = Math.sqrt(rms / buf.length);
+        if (rms < 0.012) return -1;
+
+        let r1 = 0, r2 = buf.length - 1;
+        const thres = 0.2;
+        for (let i = 0; i < buf.length / 2; i++) {
+          if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+        }
+        for (let i = 1; i < buf.length / 2; i++) {
+          if (Math.abs(buf[buf.length - i]) < thres) { r2 = buf.length - i; break; }
+        }
+
+        const sliced = buf.slice(r1, r2);
+        const c = new Float32Array(sliced.length);
+        for (let i = 0; i < sliced.length; i++) {
+          for (let j = 0; j < sliced.length - i; j++) {
+            c[i] += sliced[j] * sliced[j + i];
+          }
+        }
+
+        let d = 0;
+        while (d < sliced.length - 1 && c[d] > c[d + 1]) d++;
+        let maxval = -1, maxpos = -1;
+        for (let i = d; i < sliced.length; i++) {
+          if (c[i] > maxval) {
+            maxval = c[i];
+            maxpos = i;
+          }
+        }
+        if (maxpos <= 0) return -1;
+
+        // Parabolic interpolation
+        let T0 = maxpos;
+        if (maxpos > 0 && maxpos < sliced.length - 1) {
+          const x1 = c[maxpos - 1], x2 = c[maxpos], x3 = c[maxpos + 1];
+          const a = (x1 + x3 - 2 * x2) / 2;
+          const b = (x3 - x1) / 2;
+          if (a) T0 = T0 - b / (2 * a);
+        }
+        return sampleRate / T0;
+      }
+
+      function updateTunerLoop() {
+        if (!state.tunerRunning || !tunerAnalyser) return;
+        tunerAnalyser.getFloatTimeDomainData(tunerBuf);
+        const freq = autoCorrelate(tunerBuf, audioCtx.sampleRate);
+
+        if (freq > 55 && freq < 2200) {
+          const midiFloat = 69 + 12 * Math.log2(freq / state.a4Pitch);
+          const nearestMidi = Math.round(midiFloat);
+          const cents = (midiFloat - nearestMidi) * 100;
+          const pc = ((nearestMidi % 12) + 12) % 12;
+          const oct = Math.floor(nearestMidi / 12) - 1;
+
+          document.getElementById('tunerNote').textContent = `${NOTE_NAMES_EN[pc]}${oct}`;
+          document.getElementById('tunerHz').textContent = `${freq.toFixed(1)} Hz`;
+          const centText = document.getElementById('tunerCentText');
+          centText.textContent = `${cents >= 0 ? '+' : ''}${Math.round(cents)} ct`;
+
+          const needle = document.getElementById('tunerNeedle');
+          const clamped = Math.max(-50, Math.min(50, cents));
+          const pct = 50 + clamped; // 0..100%
+          needle.style.left = `calc(${pct}% - 6px)`;
+
+          if (Math.abs(cents) <= 5) {
+            centText.className = 'text-emerald-400 font-extrabold';
+            needle.className = 'absolute top-0.5 bottom-0.5 w-3 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399] transition-all duration-75';
+          } else {
+            centText.className = 'text-amber-300 font-extrabold';
+            needle.className = 'absolute top-0.5 bottom-0.5 w-3 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24] transition-all duration-75';
+          }
+        }
+        tunerRafId = requestAnimationFrame(updateTunerLoop);
+      }
+
+      async function toggleTuner() {
+        ensureAudio();
+        const btn = document.getElementById('tunerToggleBtn');
+        const msg = document.getElementById('tunerStatusMsg');
+        const dot = document.getElementById('tunerTabDot');
+
+        if (state.tunerRunning) {
+          state.tunerRunning = false;
+          if (tunerRafId) cancelAnimationFrame(tunerRafId);
+          if (tunerStream) {
+            tunerStream.getTracks().forEach(t => t.stop());
+            tunerStream = null;
+          }
+          btn.textContent = 'マイク起動';
+          btn.className = 'hw-btn active-cyan px-4 py-2.5 rounded-xl text-xs font-bold shrink-0';
+          dot.className = 'w-2 h-2 rounded-full bg-slate-600';
+          msg.textContent = 'チューナー停止中';
+          return;
+        }
+
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          msg.textContent = 'この環境ではマイク入力を利用できません';
+          showToast('マイク入力非対応のブラウザ環境です');
+          return;
+        }
+
+        try {
+          tunerStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+          const src = audioCtx.createMediaStreamSource(tunerStream);
+          tunerAnalyser = audioCtx.createAnalyser();
+          tunerAnalyser.fftSize = 2048;
+          tunerBuf = new Float32Array(tunerAnalyser.fftSize);
+          src.connect(tunerAnalyser);
+
+          state.tunerRunning = true;
+          btn.textContent = 'チューナー停止';
+          btn.className = 'hw-btn active-rose px-4 py-2.5 rounded-xl text-xs font-bold shrink-0';
+          dot.className = 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_6px_#22d3ee]';
+          msg.textContent = `A4 = ${state.a4Pitch.toFixed(1)} Hz 基準で測定中`;
+          updateTunerLoop();
+        } catch (err) {
+          msg.textContent = 'マイクの使用が許可されませんでした';
+          showToast('マイク許可が必要です');
+        }
+      }
+
+      // ============================================================
+      // 10B. UNIVERSAL PCM WAV RECORDER WITH ADJUSTABLE MIC GAIN
+      // Works identically on iPad, iPhone, Chromebook, Windows & macOS
+      // ============================================================
+      let recStream = null;
+      let recMicSrc = null;
+      let recMicGainNode = null;
+      let recAppTapGain = null;
+      let recSumNode = null;
+      let recAnalyser = null;
+      let recProcessor = null;
+      let recSilentSink = null;
+      let recChunks = [];
+      let recTotalSamples = 0;
+      let recStartTime = 0;
+      let recTimerInterval = null;
+      let recMeterRafId = null;
+      let recBlobUrl = null;
+      let recLastBlob = null;
+      const MAX_REC_SECONDS = 600; // 10 min safety cap
+
+      function encodeWavBlob(chunks, totalSamples, sampleRate) {
+        const buffer = new ArrayBuffer(44 + totalSamples * 2);
+        const view = new DataView(buffer);
+        function writeStr(offset, str) {
+          for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        }
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + totalSamples * 2, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);       // PCM chunk size
+        view.setUint16(20, 1, true);        // PCM format
+        view.setUint16(22, 1, true);        // Mono (clean & half file size)
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);       // 16-bit
+        writeStr(36, 'data');
+        view.setUint32(40, totalSamples * 2, true);
+
+        let offset = 44;
+        for (let c = 0; c < chunks.length; c++) {
+          const ch = chunks[c];
+          for (let i = 0; i < ch.length; i++) {
+            const s = Math.max(-1, Math.min(1, ch[i]));
+            view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+            offset += 2;
+          }
+        }
+        return new Blob([view], { type: 'audio/wav' });
+      }
+
+      async function setupMicPipeline() {
+        ensureAudio();
+        if (recStream) return true;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('このブラウザ環境ではマイク録音に対応していません');
+          document.getElementById('recStatusLabel').textContent = 'マイク非対応環境';
+          return false;
+        }
+        try {
+          recStream = await navigator.mediaDevices.getUserMedia({
+            audio: {
+              echoCancellation: false,
+              noiseSuppression: false,
+              autoGainControl: false
+            }
+          });
+          recMicSrc = audioCtx.createMediaStreamSource(recStream);
+          recMicGainNode = audioCtx.createGain();
+          recMicGainNode.gain.value = state.micGain;
+
+          recSumNode = audioCtx.createGain();
+          recSumNode.gain.value = 1.0;
+
+          recAnalyser = audioCtx.createAnalyser();
+          recAnalyser.fftSize = 1024;
+
+          recMicSrc.connect(recMicGainNode);
+          recMicGainNode.connect(recSumNode);
+
+          // Optional tap from Harmony Director synth/metronome output
+          recAppTapGain = audioCtx.createGain();
+          recAppTapGain.gain.value = state.recSource === 'mix' ? 0.85 : 0.0;
+          appMixBus.connect(recAppTapGain);
+          recAppTapGain.connect(recSumNode);
+
+          recSumNode.connect(recAnalyser);
+          startMicLevelMeter();
+          return true;
+        } catch (err) {
+          showToast('マイクの使用が許可されませんでした');
+          document.getElementById('recStatusLabel').textContent = 'マイク許可が必要です';
+          return false;
+        }
+      }
+
+      function teardownMicPipeline() {
+        if (recMeterRafId) {
+          cancelAnimationFrame(recMeterRafId);
+          recMeterRafId = null;
+        }
+        if (recProcessor) {
+          try { recProcessor.disconnect(); } catch (e) {}
+          recProcessor.onaudioprocess = null;
+          recProcessor = null;
+        }
+        if (recSilentSink) {
+          try { recSilentSink.disconnect(); } catch (e) {}
+          recSilentSink = null;
+        }
+        if (recAppTapGain) {
+          try { appMixBus.disconnect(recAppTapGain); recAppTapGain.disconnect(); } catch (e) {}
+          recAppTapGain = null;
+        }
+        if (recMicSrc) {
+          try { recMicSrc.disconnect(); } catch (e) {}
+          recMicSrc = null;
+        }
+        if (recMicGainNode) {
+          try { recMicGainNode.disconnect(); } catch (e) {}
+          recMicGainNode = null;
+        }
+        if (recSumNode) {
+          try { recSumNode.disconnect(); } catch (e) {}
+          recSumNode = null;
+        }
+        if (recAnalyser) {
+          try { recAnalyser.disconnect(); } catch (e) {}
+          recAnalyser = null;
+        }
+        if (recStream) {
+          recStream.getTracks().forEach(t => t.stop());
+          recStream = null;
+        }
+        document.getElementById('micLevelBar').style.width = '0%';
+        const clip = document.getElementById('micClipBadge');
+        clip.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-500';
+      }
+
+      function startMicLevelMeter() {
+        if (!recAnalyser) return;
+        const buf = new Float32Array(recAnalyser.fftSize);
+        const bar = document.getElementById('micLevelBar');
+        const clip = document.getElementById('micClipBadge');
+
+        function tick() {
+          if (!recAnalyser) return;
+          recAnalyser.getFloatTimeDomainData(buf);
+          let peak = 0;
+          let sumSq = 0;
+          for (let i = 0; i < buf.length; i++) {
+            const v = Math.abs(buf[i]);
+            if (v > peak) peak = v;
+            sumSq += buf[i] * buf[i];
+          }
+          const rms = Math.sqrt(sumSq / buf.length);
+          const pct = Math.min(100, Math.round(Math.pow(Math.max(rms * 2.4, peak * 0.85), 0.75) * 100));
+          bar.style.width = `${pct}%`;
+
+          if (peak >= 0.95) {
+            clip.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-rose-600 text-white shadow-[0_0_8px_#f43f5e]';
+          } else if (peak >= 0.65) {
+            clip.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-amber-600/80 text-amber-100';
+          } else {
+            clip.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-500';
+          }
+
+          recMeterRafId = requestAnimationFrame(tick);
+        }
+        recMeterRafId = requestAnimationFrame(tick);
+      }
+
+      function formatRecTime(sec) {
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      }
+
+      async function toggleMicCheck() {
+        const btn = document.getElementById('micCheckBtn');
+        if (state.recRunning) return;
+        if (state.micChecking) {
+          state.micChecking = false;
+          teardownMicPipeline();
+          btn.textContent = 'レベル確認';
+          btn.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 transition';
+          document.getElementById('recStatusLabel').textContent = '待機中 (WAV録音)';
+        } else {
+          const ok = await setupMicPipeline();
+          if (!ok) return;
+          state.micChecking = true;
+          btn.textContent = '確認停止';
+          btn.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-600 text-white border border-cyan-400 transition';
+          document.getElementById('recStatusLabel').textContent = '入力レベル確認中...';
+        }
+      }
+
+      async function toggleRecording() {
+        const btn = document.getElementById('recToggleBtn');
+        const btnText = document.getElementById('recBtnText');
+        const btnIcon = document.getElementById('recBtnIcon');
+        const dot = document.getElementById('recTabDot');
+        const statusLbl = document.getElementById('recStatusLabel');
+        const checkBtn = document.getElementById('micCheckBtn');
+
+        if (!state.recRunning) {
+          const ok = await setupMicPipeline();
+          if (!ok) return;
+
+          state.micChecking = false;
+          checkBtn.textContent = 'レベル確認';
+          checkBtn.disabled = true;
+
+          recChunks = [];
+          recTotalSamples = 0;
+
+          // Universal Web Audio capture node (supported on iOS Safari, Chrome, Edge, Firefox)
+          recProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
+          recSilentSink = audioCtx.createGain();
+          recSilentSink.gain.value = 0.0; // Prevents mic feedback howling
+
+          recProcessor.onaudioprocess = (ev) => {
+            if (!state.recRunning) return;
+            const input = ev.inputBuffer.getChannelData(0);
+            const copy = new Float32Array(input.length);
+            copy.set(input);
+            recChunks.push(copy);
+            recTotalSamples += copy.length;
+            if (recTotalSamples / audioCtx.sampleRate >= MAX_REC_SECONDS) {
+              toggleRecording();
+              showToast('最大録音時間(10分)に達したため停止しました');
+            }
+          };
+
+          recSumNode.connect(recProcessor);
+          recProcessor.connect(recSilentSink);
+          recSilentSink.connect(audioCtx.destination);
+
+          state.recRunning = true;
+          recStartTime = Date.now();
+          document.getElementById('recTimer').textContent = '00:00';
+          recTimerInterval = setInterval(() => {
+            const elapsed = (Date.now() - recStartTime) / 1000;
+            document.getElementById('recTimer').textContent = formatRecTime(elapsed);
+          }, 250);
+
+          btnText.textContent = '録音停止';
+          btnIcon.textContent = '■';
+          btn.className = 'hw-btn active-amber px-3.5 py-2.5 rounded-xl text-xs font-extrabold tracking-wider shrink-0 flex items-center gap-1.5';
+          dot.className = 'w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-pulse';
+          statusLbl.textContent = '録音中... (WAV)';
+        } else {
+          state.recRunning = false;
+          clearInterval(recTimerInterval);
+          recTimerInterval = null;
+          const sampleRate = audioCtx ? audioCtx.sampleRate : 44100;
+
+          teardownMicPipeline();
+          checkBtn.disabled = false;
+
+          btnText.textContent = '録音開始';
+          btnIcon.textContent = '●';
+          btn.className = 'hw-btn active-rose px-3.5 py-2.5 rounded-xl text-xs font-extrabold tracking-wider shrink-0 flex items-center gap-1.5';
+          dot.className = 'w-2 h-2 rounded-full bg-slate-600';
+
+          if (recTotalSamples > 0) {
+            if (recBlobUrl) URL.revokeObjectURL(recBlobUrl);
+            recLastBlob = encodeWavBlob(recChunks, recTotalSamples, sampleRate);
+            recBlobUrl = URL.createObjectURL(recLastBlob);
+
+            const player = document.getElementById('recAudioPlayer');
+            player.src = recBlobUrl;
+            player.playbackRate = state.recPlaybackRate;
+            player.classList.remove('opacity-60', 'pointer-events-none');
+
+            document.getElementById('recDownloadBtn').disabled = false;
+            document.getElementById('recClearBtn').disabled = false;
+            const dur = (recTotalSamples / sampleRate).toFixed(1);
+            statusLbl.textContent = `録音完了 (${dur}秒)`;
+            showToast('録音が完了しました。再生・WAV保存ができます');
+          } else {
+            statusLbl.textContent = '録音データが空でした';
+          }
+          recChunks = [];
+        }
+      }
+
+      function clearRecording() {
+        const player = document.getElementById('recAudioPlayer');
+        player.pause();
+        player.removeAttribute('src');
+        player.load();
+        player.classList.add('opacity-60', 'pointer-events-none');
+        if (recBlobUrl) {
+          URL.revokeObjectURL(recBlobUrl);
+          recBlobUrl = null;
+        }
+        recLastBlob = null;
+        document.getElementById('recDownloadBtn').disabled = true;
+        document.getElementById('recClearBtn').disabled = true;
+        document.getElementById('recTimer').textContent = '00:00';
+        document.getElementById('recStatusLabel').textContent = '待機中 (WAV録音)';
+      }
+
+      function downloadRecording() {
+        if (!recBlobUrl) return;
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const fname = `harmony_rec_${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}.wav`;
+        const a = document.createElement('a');
+        a.href = recBlobUrl;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+
+      // ============================================================
+      // 11. PC KEYBOARD SHORTCUTS
+      // ============================================================
+
+      const PC_KEY_MAP = {
+        KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5,
+        KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11,
+        KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16
+      };
+      const pcKeysDown = new Set();
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+          allNotesOff();
+          return;
+        }
+        if (e.code === 'KeyZ') {
+          changeOctave(-1);
+          return;
+        }
+        if (e.code === 'KeyX') {
+          changeOctave(1);
+          return;
+        }
+        if (PC_KEY_MAP[e.code] !== undefined && !pcKeysDown.has(e.code)) {
+          pcKeysDown.add(e.code);
+          const midi = (state.baseOctave + 1) * 12 + PC_KEY_MAP[e.code];
+          handleKeyPress(midi);
+        }
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (PC_KEY_MAP[e.code] !== undefined && pcKeysDown.has(e.code)) {
+          pcKeysDown.delete(e.code);
+          const midi = (state.baseOctave + 1) * 12 + PC_KEY_MAP[e.code];
+          handleKeyRelease(midi);
+        }
+      });
+
+      // ============================================================
+      // 12. UI EVENT WIRING & INITIALIZATION
+      // ============================================================
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('opacity-0');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('opacity-0'), 1800);
+      }
+
+      function changeOctave(delta) {
+        const next = Math.max(1, Math.min(5, state.baseOctave + delta));
+        if (next !== state.baseOctave) {
+          state.baseOctave = next;
+          renderKeyboard();
+        }
+      }
+
+      function initUI() {
+        // Render 12 Key buttons
+        const keyContainer = document.getElementById('keyButtons');
+        NOTE_NAMES_EN.forEach((name, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.dataset.key = String(idx);
+          btn.className = 'hw-btn py-1 rounded text-[11px] font-bold' + (idx === state.keyRoot ? ' active-amber' : '');
+          btn.textContent = name;
+          btn.addEventListener('click', () => {
+            state.keyRoot = idx;
+            document.querySelectorAll('#keyButtons button').forEach(b => {
+              b.classList.toggle('active-amber', parseInt(b.dataset.key, 10) === idx);
+            });
+            savePrefs();
+            renderChordPads();
+            renderKeyboard();
+          });
+          keyContainer.appendChild(btn);
+        });
+
+        // Temperament buttons
+        document.querySelectorAll('#tempButtons button').forEach(btn => {
+          btn.classList.toggle('active-cyan', btn.dataset.temp === state.temperament);
+          btn.addEventListener('click', () => {
+            state.temperament = btn.dataset.temp;
+            state.compareEqual = false;
+            document.querySelectorAll('#tempButtons button').forEach(b => {
+              b.classList.toggle('active-cyan', b.dataset.temp === state.temperament);
+            });
+            savePrefs();
+            retuneAllActiveVoices();
+          });
+        });
+
+        // Instant Equal vs Just Compare Button
+        document.getElementById('compareTempBtn').addEventListener('click', () => {
+          if (state.temperament === 'equal') {
+            showToast('現在は平均律です。自動純正律や純正律を選んで聴き比べてください');
+            return;
+          }
+          state.compareEqual = !state.compareEqual;
+          retuneAllActiveVoices();
+        });
+
+        // Pitch slider & buttons
+        const pitchSlider = document.getElementById('pitchSlider');
+        pitchSlider.value = state.a4Pitch;
+        function updatePitch(val) {
+          state.a4Pitch = Math.max(430, Math.min(450, Math.round(val * 2) / 2));
+          pitchSlider.value = state.a4Pitch;
+          savePrefs();
+          retuneAllActiveVoices();
+        }
+        pitchSlider.addEventListener('input', (e) => updatePitch(parseFloat(e.target.value)));
+        document.getElementById('pitchDownBtn').addEventListener('click', () => updatePitch(state.a4Pitch - 0.5));
+        document.getElementById('pitchUpBtn').addEventListener('click', () => updatePitch(state.a4Pitch + 0.5));
+        document.querySelectorAll('.pitch-preset').forEach(btn => {
+          btn.addEventListener('click', () => updatePitch(parseFloat(btn.dataset.pitch)));
+        });
+
+        // Transpose buttons
+        document.querySelectorAll('#transposeButtons button').forEach(btn => {
+          btn.addEventListener('click', () => {
+            allNotesOff();
+            state.transpose = parseInt(btn.dataset.trans, 10);
+            document.querySelectorAll('#transposeButtons button').forEach(b => {
+              b.classList.toggle('active-emerald', parseInt(b.dataset.trans, 10) === state.transpose);
+            });
+            renderKeyboard();
+          });
+        });
+
+        // Voice buttons
+        document.querySelectorAll('#voiceButtons button').forEach(btn => {
+          btn.classList.toggle('active-cyan', btn.dataset.voice === state.voice);
+          btn.addEventListener('click', () => {
+            state.voice = btn.dataset.voice;
+            document.querySelectorAll('#voiceButtons button').forEach(b => {
+              b.classList.toggle('active-cyan', b.dataset.voice === state.voice);
+            });
+            savePrefs();
+            // Re-trigger active held notes with the new voice smoothly
+            if (activeVoices.size > 0) {
+              const currentNotes = [...activeVoices.keys()];
+              allNotesOff();
+              currentNotes.forEach(m => noteOn(m, state.holdMode !== 'off'));
+            }
+          });
+        });
+
+        // Hold Mode buttons
+        document.querySelectorAll('#holdButtons button').forEach(btn => {
+          btn.classList.toggle('active-amber', btn.dataset.hold === state.holdMode);
+          btn.addEventListener('click', () => {
+            state.holdMode = btn.dataset.hold;
+            document.querySelectorAll('#holdButtons button').forEach(b => {
+              b.classList.toggle('active-amber', b.dataset.hold === state.holdMode);
+            });
+            if (state.holdMode === 'off') allNotesOff();
+            savePrefs();
+          });
+        });
+
+        // Master Volume sliders (synced)
+        const vol1 = document.getElementById('masterVolSlider');
+        const vol2 = document.getElementById('masterVolQuick');
+        function setMasterVol(v) {
+          state.masterVolume = v;
+          vol1.value = v;
+          vol2.value = v;
+          document.getElementById('volPctLabel').textContent = `${Math.round(v * 100)}%`;
+          if (masterGain && audioCtx) {
+            masterGain.gain.setTargetAtTime(v * 0.42, audioCtx.currentTime, 0.02);
+          }
+        }
+        vol1.addEventListener('input', (e) => setMasterVol(parseFloat(e.target.value)));
+        vol2.addEventListener('input', (e) => setMasterVol(parseFloat(e.target.value)));
+
+        // Tone / Filter slider
+        const toneSlider = document.getElementById('toneSlider');
+        toneSlider.addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          state.toneCutoff = val;
+          const pct = Math.round(((val - 400) / (6000 - 400)) * 100);
+          document.getElementById('tonePctLabel').textContent = `${pct}%`;
+          if (masterFilter && audioCtx) {
+            masterFilter.frequency.setTargetAtTime(val, audioCtx.currentTime, 0.02);
+          }
+        });
+
+        // Tabs
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const target = btn.dataset.tab;
+            state.activeTab = target;
+            document.querySelectorAll('.tab-btn').forEach(b => {
+              const active = b.dataset.tab === target;
+              b.classList.toggle('border-cyan-400', active);
+              b.classList.toggle('text-cyan-300', active);
+              b.classList.toggle('bg-[#1c222b]', active);
+              b.classList.toggle('border-transparent', !active);
+              b.classList.toggle('text-slate-400', !active);
+            });
+            document.querySelectorAll('.tab-panel').forEach(p => {
+              const isTarget = p.id === `tab-${target}`;
+              p.classList.toggle('invisible', !isTarget);
+              p.classList.toggle('pointer-events-none', !isTarget);
+              p.classList.toggle('opacity-0', !isTarget);
+              p.setAttribute('aria-hidden', String(!isTarget));
+            });
+          });
+        });
+
+        // Chord Pad controls
+        document.getElementById('padModeMaj').addEventListener('click', () => {
+          state.padMode = 'major';
+          document.getElementById('padModeMaj').className = 'px-2.5 py-1 text-[11px] font-bold bg-cyan-700 text-white';
+          document.getElementById('padModeMin').className = 'px-2.5 py-1 text-[11px] font-bold bg-slate-800 text-slate-400';
+          renderChordPads();
+        });
+        document.getElementById('padModeMin').addEventListener('click', () => {
+          state.padMode = 'minor';
+          document.getElementById('padModeMin').className = 'px-2.5 py-1 text-[11px] font-bold bg-cyan-700 text-white';
+          document.getElementById('padModeMaj').className = 'px-2.5 py-1 text-[11px] font-bold bg-slate-800 text-slate-400';
+          renderChordPads();
+        });
+        document.getElementById('droneRootBtn').addEventListener('click', () => {
+          stopCadencePlayback();
+          const root = 36 + state.keyRoot;
+          playChordVoicing([root, root + 12, root + 19]);
+        });
+        document.getElementById('cadencePlayBtn').addEventListener('click', playCadenceSequence);
+
+        // Metronome controls
+        document.getElementById('metroToggleBtn').addEventListener('click', toggleMetronome);
+        document.getElementById('bpmSlider').addEventListener('input', (e) => setBpm(parseInt(e.target.value, 10)));
+        document.querySelectorAll('.metro-delta').forEach(btn => {
+          btn.addEventListener('click', () => setBpm(state.bpm + parseInt(btn.dataset.bpmDelta, 10)));
+        });
+        document.getElementById('tapTempoBtn').addEventListener('click', () => {
+          const now = performance.now();
+          if (tapTimes.length > 0 && now - tapTimes[tapTimes.length - 1] > 2000) tapTimes.length = 0;
+          tapTimes.push(now);
+          if (tapTimes.length > 5) tapTimes.shift();
+          if (tapTimes.length >= 2) {
+            let sum = 0;
+            for (let i = 1; i < tapTimes.length; i++) sum += tapTimes[i] - tapTimes[i - 1];
+            const avgMs = sum / (tapTimes.length - 1);
+            setBpm(60000 / avgMs);
+          }
+        });
+        document.getElementById('timeSigSelect').addEventListener('change', (e) => {
+          state.beatsPerBar = parseInt(e.target.value, 10);
+          currentSubBeat = 0;
+          renderBeatLeds();
+        });
+        document.getElementById('subdivSelect').addEventListener('change', (e) => {
+          state.subdivision = parseInt(e.target.value, 10);
+          currentSubBeat = 0;
+        });
+        const metroToneSelect = document.getElementById('metroToneSelect');
+        metroToneSelect.value = state.metroTone;
+        metroToneSelect.addEventListener('change', (e) => {
+          state.metroTone = e.target.value;
+          savePrefs();
+          // Preview the selected click sound once if metronome is stopped
+          if (!state.metroRunning) {
+            ensureAudio();
+            scheduleMetronomeClick(audioCtx.currentTime + 0.02, true, true);
+          }
+        });
+        document.getElementById('metroVolSlider').addEventListener('input', (e) => {
+          state.metroVolume = parseFloat(e.target.value);
+        });
+
+        // Tuner toggle
+        document.getElementById('tunerToggleBtn').addEventListener('click', toggleTuner);
+
+        // Recorder controls
+        document.getElementById('recToggleBtn').addEventListener('click', toggleRecording);
+        document.getElementById('micCheckBtn').addEventListener('click', toggleMicCheck);
+        document.getElementById('recDownloadBtn').addEventListener('click', downloadRecording);
+        document.getElementById('recClearBtn').addEventListener('click', clearRecording);
+
+        document.getElementById('micGainSlider').addEventListener('input', (e) => {
+          const val = parseFloat(e.target.value);
+          state.micGain = isNaN(val) ? 1.0 : val;
+          document.getElementById('micGainLabel').textContent = `${Math.round(state.micGain * 100)}%`;
+          if (recMicGainNode && audioCtx) {
+            recMicGainNode.gain.setTargetAtTime(state.micGain, audioCtx.currentTime, 0.02);
+          }
+        });
+
+        document.getElementById('recSourceSelect').addEventListener('change', (e) => {
+          state.recSource = e.target.value;
+          if (recAppTapGain && audioCtx) {
+            recAppTapGain.gain.setTargetAtTime(state.recSource === 'mix' ? 0.85 : 0.0, audioCtx.currentTime, 0.02);
+          }
+        });
+
+        document.querySelectorAll('.rec-rate-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.recPlaybackRate = parseFloat(btn.dataset.rate);
+            document.querySelectorAll('.rec-rate-btn').forEach(b => {
+              b.classList.toggle('active-cyan', parseFloat(b.dataset.rate) === state.recPlaybackRate);
+            });
+            const player = document.getElementById('recAudioPlayer');
+            if (player) player.playbackRate = state.recPlaybackRate;
+          });
+        });
+
+        // Panic / All Off
+        document.getElementById('panicBtn').addEventListener('click', allNotesOff);
+
+        // Keyboard controls
+        document.getElementById('octDownBtn').addEventListener('click', () => changeOctave(-1));
+        document.getElementById('octUpBtn').addEventListener('click', () => changeOctave(1));
+
+        document.querySelectorAll('.oct-span-btn').forEach(btn => {
+          btn.classList.toggle('active-cyan', parseInt(btn.dataset.octaves, 10) === state.octaveSpan);
+          btn.addEventListener('click', () => {
+            state.octaveSpan = parseInt(btn.dataset.octaves, 10);
+            document.querySelectorAll('.oct-span-btn').forEach(b => {
+              b.classList.toggle('active-cyan', parseInt(b.dataset.octaves, 10) === state.octaveSpan);
+            });
+            renderKeyboard();
+          });
+        });
+
+        const labelBtn = document.getElementById('labelToggleBtn');
+        labelBtn.textContent = state.labelMode === 'do' ? '表記: ドレミ' : '表記: 英語 (C/D/E)';
+        labelBtn.addEventListener('click', () => {
+          state.labelMode = state.labelMode === 'en' ? 'do' : 'en';
+          labelBtn.textContent = state.labelMode === 'do' ? '表記: ドレミ' : '表記: 英語 (C/D/E)';
+          savePrefs();
+          renderKeyboard();
+        });
+
+        // Unlock audio on any first tap/touch/click on iPad/iPhone/Desktop
+        const unlockAudio = () => {
+          if (!audioCtx || audioCtx.state === 'suspended') ensureAudio();
+        };
+        window.addEventListener('pointerdown', unlockAudio, { passive: true });
+        window.addEventListener('touchstart', unlockAudio, { passive: true });
+
+        renderBeatLeds();
+        renderChordPads();
+        renderKeyboard();
+        initPianoPointerEvents();
+      }
+
+      window.addEventListener('DOMContentLoaded', initUI);
+    })();
+  </script>
+</body>
+</html>
