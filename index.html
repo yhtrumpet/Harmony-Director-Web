@@ -1869,7 +1869,12 @@
       }
 
       function metronomeScheduler() {
+        if (!audioCtx || !state.metroRunning) return;
         const lookaheadSec = 0.1;
+        // Resync cleanly if browser throttled timers while backgrounded (prevents burst of clicks)
+        if (nextNoteTime < audioCtx.currentTime - 0.15) {
+          nextNoteTime = audioCtx.currentTime + 0.05;
+        }
         while (nextNoteTime < audioCtx.currentTime + lookaheadSec) {
           const totalBeats = state.beatsPerBar === 0 ? 4 : state.beatsPerBar;
           const isMainBeat = (currentSubBeat % state.subdivision) === 0;
@@ -1927,7 +1932,9 @@
       // 10. REALTIME MICROPHONE TUNER (AUTOCORRELATION)
       // ============================================================
       let tunerStream = null;
+      let tunerSrc = null;
       let tunerAnalyser = null;
+      let tunerSilentSink = null;
       let tunerRafId = null;
       let tunerBuf = null;
 
@@ -1935,7 +1942,7 @@
         let rms = 0;
         for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
         rms = Math.sqrt(rms / buf.length);
-        if (rms < 0.012) return -1;
+        if (rms < 0.005) return -1;
 
         let r1 = 0, r2 = buf.length - 1;
         const thres = 0.2;
@@ -2055,7 +2062,22 @@
 
         if (state.tunerRunning) {
           state.tunerRunning = false;
-          if (tunerRafId) cancelAnimationFrame(tunerRafId);
+          if (tunerRafId) {
+            cancelAnimationFrame(tunerRafId);
+            tunerRafId = null;
+          }
+          if (tunerSrc) {
+            try { tunerSrc.disconnect(); } catch (e) {}
+            tunerSrc = null;
+          }
+          if (tunerAnalyser) {
+            try { tunerAnalyser.disconnect(); } catch (e) {}
+            tunerAnalyser = null;
+          }
+          if (tunerSilentSink) {
+            try { tunerSilentSink.disconnect(); } catch (e) {}
+            tunerSilentSink = null;
+          }
           if (tunerStream) {
             tunerStream.getTracks().forEach(t => t.stop());
             tunerStream = null;
@@ -2081,11 +2103,18 @@
           state.tunerRunning = true;
           ensureAudio();
 
-          const src = audioCtx.createMediaStreamSource(tunerStream);
+          // Store nodes at module scope (prevents Safari GC) and connect via 0-gain sink to destination
+          // so iPadOS/iOS WebKit actively pulls live mic samples into tunerAnalyser!
+          tunerSrc = audioCtx.createMediaStreamSource(tunerStream);
           tunerAnalyser = audioCtx.createAnalyser();
           tunerAnalyser.fftSize = 2048;
           tunerBuf = new Float32Array(tunerAnalyser.fftSize);
-          src.connect(tunerAnalyser);
+          tunerSilentSink = audioCtx.createGain();
+          tunerSilentSink.gain.value = 0.0;
+
+          tunerSrc.connect(tunerAnalyser);
+          tunerAnalyser.connect(tunerSilentSink);
+          tunerSilentSink.connect(audioCtx.destination);
 
           btn.textContent = 'チューナー停止';
           btn.className = 'hw-btn active-rose px-4 py-2.5 rounded-xl text-xs font-bold shrink-0';
@@ -2111,6 +2140,7 @@
       let recAppTapGain = null;
       let recSumNode = null;
       let recAnalyser = null;
+      let recMeterSink = null;
       let recProcessor = null;
       let recSilentSink = null;
       let recChunks = [];
@@ -2184,7 +2214,11 @@
           appMixBus.connect(recAppTapGain);
           recAppTapGain.connect(recSumNode);
 
+          recMeterSink = audioCtx.createGain();
+          recMeterSink.gain.value = 0.0;
           recSumNode.connect(recAnalyser);
+          recAnalyser.connect(recMeterSink);
+          recMeterSink.connect(audioCtx.destination);
           startMicLevelMeter();
           return true;
         } catch (err) {
@@ -2229,6 +2263,10 @@
         if (recAnalyser) {
           try { recAnalyser.disconnect(); } catch (e) {}
           recAnalyser = null;
+        }
+        if (recMeterSink) {
+          try { recMeterSink.disconnect(); } catch (e) {}
+          recMeterSink = null;
         }
         if (recStream) {
           recStream.getTracks().forEach(t => t.stop());
@@ -2427,7 +2465,7 @@
         KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11,
         KeyK: 12, KeyO: 13, KeyL: 14, KeyP: 15, Semicolon: 16
       };
-      const pcKeysDown = new Set();
+      const pcKeysDown = new Map();
 
       window.addEventListener('keydown', (e) => {
         if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
@@ -2446,16 +2484,16 @@
           return;
         }
         if (PC_KEY_MAP[e.code] !== undefined && !pcKeysDown.has(e.code)) {
-          pcKeysDown.add(e.code);
           const midi = (state.baseOctave + 1) * 12 + PC_KEY_MAP[e.code];
+          pcKeysDown.set(e.code, midi);
           handleKeyPress(midi);
         }
       });
 
       window.addEventListener('keyup', (e) => {
-        if (PC_KEY_MAP[e.code] !== undefined && pcKeysDown.has(e.code)) {
+        if (pcKeysDown.has(e.code)) {
+          const midi = pcKeysDown.get(e.code);
           pcKeysDown.delete(e.code);
-          const midi = (state.baseOctave + 1) * 12 + PC_KEY_MAP[e.code];
           handleKeyRelease(midi);
         }
       });
