@@ -616,8 +616,16 @@
               <button id="tunerToggleBtn" type="button" class="hw-btn active-cyan px-4 py-2.5 rounded-xl text-xs font-bold shrink-0">
                 マイク起動
               </button>
-              <div id="tunerStatusMsg" class="text-[11px] text-slate-400 leading-snug">
-                マイクを許可すると楽器の音程をリアルタイム測定します
+              <div class="min-w-0 flex-1">
+                <div id="tunerStatusMsg" class="text-[11px] text-slate-400 leading-snug">
+                  マイクを許可すると楽器の音程をリアルタイム測定します
+                </div>
+                <div class="mt-1 flex items-center gap-1.5">
+                  <div class="flex-1 h-1.5 bg-slate-900 rounded-full border border-slate-800 overflow-hidden">
+                    <div id="tunerInputBar" class="h-full w-0 bg-emerald-400 transition-[width] duration-75"></div>
+                  </div>
+                  <button id="tunerSensBtn" type="button" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[9px] font-bold text-emerald-300 border border-slate-700 shrink-0">感度: 高</button>
+                </div>
               </div>
             </div>
 
@@ -917,15 +925,30 @@
         }
       }
 
+      let micPipelinePending = false;
+      let micActionBusy = false;
+
       function syncIosAudioSession() {
-        const micActive = state.tunerRunning || state.recRunning || state.micChecking;
-        setIosAudioSession(micActive ? 'play-and-record' : 'playback');
+        const micActive = state.tunerRunning || state.recRunning || state.micChecking || micPipelinePending;
+        setIosAudioSession(micActive ? 'auto' : 'playback');
+      }
+
+      function readTimeDomainFloat(analyser, targetBuf) {
+        if (typeof analyser.getFloatTimeDomainData === 'function') {
+          analyser.getFloatTimeDomainData(targetBuf);
+        } else {
+          const byteBuf = new Uint8Array(targetBuf.length);
+          analyser.getByteTimeDomainData(byteBuf);
+          for (let i = 0; i < targetBuf.length; i++) {
+            targetBuf[i] = (byteBuf[i] - 128) / 128;
+          }
+        }
       }
 
       function unlockIosPlaybackSession() {
         // 1. Safari 17+ AudioSession API: use 'play-and-record' when mic is active, 'playback' otherwise
         syncIosAudioSession();
-        const micActive = state.tunerRunning || state.recRunning || state.micChecking;
+        const micActive = state.tunerRunning || state.recRunning || state.micChecking || micPipelinePending;
         // 2. Classic iOS/iPadOS Safari AVAudioSession switch via tiny silent WAV <audio> element (skip while mic is active)
         if (!iosAudioUnlocked && !micActive) {
           try {
@@ -1869,7 +1892,7 @@
       }
 
       function metronomeScheduler() {
-        if (!audioCtx || !state.metroRunning) return;
+        if (!audioCtx || !state.metroRunning || audioCtx.state !== 'running') return;
         const lookaheadSec = 0.1;
         // Resync cleanly if browser throttled timers while backgrounded (prevents burst of clicks)
         if (nextNoteTime < audioCtx.currentTime - 0.15) {
@@ -1929,81 +1952,187 @@
       }
 
       // ============================================================
-      // 10. REALTIME MICROPHONE TUNER (AUTOCORRELATION)
+      // 10. REALTIME MICROPHONE TUNER (PROVEN 2-STAGE NSDF ENGINE)
       // ============================================================
       let tunerStream = null;
       let tunerSrc = null;
       let tunerAnalyser = null;
-      let tunerSilentSink = null;
+      let tunerZeroGain = null;
       let tunerRafId = null;
-      let tunerBuf = null;
+      let tunerBuffer = new Float32Array(2048);
+      let tunerSmoothFreq = null;
+      let tunerSilentFrames = 0;
+      let tunerHighSens = true;
 
-      function autoCorrelate(buf, sampleRate) {
-        let rms = 0;
-        for (let i = 0; i < buf.length; i++) rms += buf[i] * buf[i];
-        rms = Math.sqrt(rms / buf.length);
-        if (rms < 0.005) return -1;
+      // Fast 2-stage NSDF pitch detector (coarse 2x downsampled search + full-rate fine refinement)
+      function detectPitchNSDF(buf, sampleRate, highSens) {
+        const N = buf.length;
+        let mean = 0;
+        for (let i = 0; i < N; i++) mean += buf[i];
+        mean /= N;
 
-        let r1 = 0, r2 = buf.length - 1;
-        const thres = 0.2;
-        for (let i = 0; i < buf.length / 2; i++) {
-          if (Math.abs(buf[i]) < thres) { r1 = i; break; }
+        const centered = new Float32Array(N);
+        let rmsSum = 0;
+        for (let i = 0; i < N; i++) {
+          const v = buf[i] - mean;
+          centered[i] = v;
+          rmsSum += v * v;
         }
-        for (let i = 1; i < buf.length / 2; i++) {
-          if (Math.abs(buf[buf.length - i]) < thres) { r2 = buf.length - i; break; }
+        const rms = Math.sqrt(rmsSum / N);
+        const rmsGate = highSens ? 0.0005 : 0.0025;
+        if (rms < rmsGate) return { freq: -1, rms };
+
+        // Stage 1: 2x decimated buffer for rapid coarse search
+        const M = N >> 1;
+        const ds = new Float32Array(M);
+        for (let i = 0; i < M; i++) {
+          ds[i] = 0.5 * (centered[2 * i] + centered[2 * i + 1]);
+        }
+        const dsRate = sampleRate * 0.5;
+        const minDsLag = Math.max(4, Math.floor(dsRate / 2600));
+        const maxDsLag = Math.min(Math.floor(M * 0.65), Math.ceil(dsRate / 52));
+        const nsdf = new Float32Array(maxDsLag + 1);
+
+        for (let lag = minDsLag; lag <= maxDsLag; lag++) {
+          let acf = 0;
+          let m = 0;
+          const limit = M - lag;
+          for (let i = 0; i < limit; i++) {
+            const x1 = ds[i];
+            const x2 = ds[i + lag];
+            acf += x1 * x2;
+            m += x1 * x1 + x2 * x2;
+          }
+          nsdf[lag] = m > 0 ? (2 * acf) / m : 0;
         }
 
-        const sliced = buf.slice(r1, r2);
-        const c = new Float32Array(sliced.length);
-        for (let i = 0; i < sliced.length; i++) {
-          for (let j = 0; j < sliced.length - i; j++) {
-            c[i] += sliced[j] * sliced[j + i];
+        // Skip initial lag=0 positive lobe
+        let startLag = minDsLag;
+        while (startLag <= maxDsLag && nsdf[startLag] > 0) startLag++;
+
+        let inPositive = false;
+        let bestLag = -1;
+        let bestVal = 0;
+        let overallMax = 0;
+        const peaks = [];
+
+        for (let lag = startLag; lag <= maxDsLag; lag++) {
+          const v = nsdf[lag];
+          if (v > 0) {
+            if (!inPositive) {
+              inPositive = true;
+              bestLag = lag;
+              bestVal = v;
+            } else if (v > bestVal) {
+              bestVal = v;
+              bestLag = lag;
+            }
+          } else if (inPositive) {
+            inPositive = false;
+            if (bestLag > 0) {
+              peaks.push({ lag: bestLag, val: bestVal });
+              if (bestVal > overallMax) overallMax = bestVal;
+            }
+          }
+        }
+        if (inPositive && bestLag > 0) {
+          peaks.push({ lag: bestLag, val: bestVal });
+          if (bestVal > overallMax) overallMax = bestVal;
+        }
+
+        const clarityGate = highSens ? 0.42 : 0.55;
+        if (overallMax < clarityGate || peaks.length === 0) return { freq: -1, rms };
+
+        const threshold = overallMax * 0.85;
+        let chosen = peaks[0];
+        for (const pk of peaks) {
+          if (pk.val >= threshold) {
+            chosen = pk;
+            break;
           }
         }
 
-        let d = 0;
-        while (d < sliced.length - 1 && c[d] > c[d + 1]) d++;
-        let maxval = -1, maxpos = -1;
-        for (let i = d; i < sliced.length; i++) {
-          if (c[i] > maxval) {
-            maxval = c[i];
-            maxpos = i;
+        // Stage 2: Full-rate NSDF refinement around chosen.lag * 2 (±4 samples)
+        const centerLag = chosen.lag * 2;
+        const fineMin = Math.max(12, centerLag - 4);
+        const fineMax = Math.min(N - 64, centerLag + 4);
+        let fineBestLag = centerLag;
+        let fineBestVal = -1;
+        const fineMap = {};
+
+        for (let lag = fineMin; lag <= fineMax; lag++) {
+          let acf = 0;
+          let m = 0;
+          const limit = N - lag;
+          for (let i = 0; i < limit; i++) {
+            const x1 = centered[i];
+            const x2 = centered[i + lag];
+            acf += x1 * x2;
+            m += x1 * x1 + x2 * x2;
+          }
+          const val = m > 0 ? (2 * acf) / m : 0;
+          fineMap[lag] = val;
+          if (val > fineBestVal) {
+            fineBestVal = val;
+            fineBestLag = lag;
           }
         }
-        if (maxpos <= 0) return -1;
 
-        // Parabolic interpolation
-        let T0 = maxpos;
-        if (maxpos > 0 && maxpos < sliced.length - 1) {
-          const x1 = c[maxpos - 1], x2 = c[maxpos], x3 = c[maxpos + 1];
-          const a = (x1 + x3 - 2 * x2) / 2;
-          const b = (x3 - x1) / 2;
-          if (a) T0 = T0 - b / (2 * a);
+        let refinedLag = fineBestLag;
+        if (fineBestLag > fineMin && fineBestLag < fineMax) {
+          const y1 = fineMap[fineBestLag - 1];
+          const y2 = fineMap[fineBestLag];
+          const y3 = fineMap[fineBestLag + 1];
+          const denom = y1 - 2 * y2 + y3;
+          if (Math.abs(denom) > 1e-6) {
+            refinedLag = fineBestLag + 0.5 * (y1 - y3) / denom;
+          }
         }
-        return sampleRate / T0;
+
+        const freq = sampleRate / refinedLag;
+        if (freq < 52 || freq > 2600) return { freq: -1, rms };
+        return { freq, rms };
       }
 
       function updateTunerLoop() {
-        if (!state.tunerRunning || !tunerAnalyser) return;
-        tunerAnalyser.getFloatTimeDomainData(tunerBuf);
-        const freq = autoCorrelate(tunerBuf, audioCtx.sampleRate);
+        if (!state.tunerRunning || !tunerAnalyser || !audioCtx) return;
 
-        if (freq > 55 && freq < 2200) {
-          const midiFloat = 69 + 12 * Math.log2(freq / state.a4Pitch);
-          const nearestMidi = Math.round(midiFloat);
-          const cents = (midiFloat - nearestMidi) * 100;
+        if (audioCtx.state !== 'running') {
+          try { audioCtx.resume(); } catch (e) {}
+        }
+
+        readTimeDomainFloat(tunerAnalyser, tunerBuffer);
+        const { freq: rawFreq, rms } = detectPitchNSDF(tunerBuffer, audioCtx.sampleRate, tunerHighSens);
+
+        const bar = document.getElementById('tunerInputBar');
+        if (bar) {
+          const pct = Math.min(100, Math.round(Math.sqrt(rms) * 480));
+          bar.style.width = `${pct}%`;
+        }
+
+        if (rawFreq > 0) {
+          tunerSilentFrames = 0;
+          if (!tunerSmoothFreq || Math.abs(Math.log2(rawFreq / tunerSmoothFreq)) > 0.08) {
+            tunerSmoothFreq = rawFreq;
+          } else {
+            tunerSmoothFreq = tunerSmoothFreq * 0.68 + rawFreq * 0.32;
+          }
+
+          const freq = tunerSmoothFreq;
+          const exactMidi = 69 + 12 * Math.log2(freq / state.a4Pitch);
+          const nearestMidi = Math.round(exactMidi);
+          const cents = Math.round((exactMidi - nearestMidi) * 100);
           const pc = ((nearestMidi % 12) + 12) % 12;
           const oct = Math.floor(nearestMidi / 12) - 1;
 
           document.getElementById('tunerNote').textContent = `${NOTE_NAMES_EN[pc]}${oct}`;
           document.getElementById('tunerHz').textContent = `${freq.toFixed(1)} Hz`;
           const centText = document.getElementById('tunerCentText');
-          centText.textContent = `${cents >= 0 ? '+' : ''}${Math.round(cents)} ct`;
+          centText.textContent = `${cents > 0 ? '+' : ''}${cents} ct`;
 
           const needle = document.getElementById('tunerNeedle');
           const clamped = Math.max(-50, Math.min(50, cents));
-          const pct = 50 + clamped; // 0..100%
-          needle.style.left = `calc(${pct}% - 6px)`;
+          needle.style.left = `calc(${50 + clamped}% - 6px)`;
 
           if (Math.abs(cents) <= 5) {
             centText.className = 'text-emerald-400 font-extrabold';
@@ -2012,13 +2141,19 @@
             centText.className = 'text-amber-300 font-extrabold';
             needle.className = 'absolute top-0.5 bottom-0.5 w-3 rounded-full bg-amber-400 shadow-[0_0_8px_#fbbf24] transition-all duration-75';
           }
+        } else {
+          tunerSilentFrames++;
+          if (tunerSilentFrames > 18) {
+            tunerSmoothFreq = null;
+          }
         }
+
         tunerRafId = requestAnimationFrame(updateTunerLoop);
       }
 
-      async function requestMicStream() {
-        // CRITICAL for iPadOS/iOS 17+ WebKit (Safari & Chrome): switch AudioSession to play-and-record BEFORE getUserMedia
-        setIosAudioSession('play-and-record');
+      async function requestMicStream(forTuner = false) {
+        // Keep iOS audioSession compatible with both playback and mic capture ('auto')
+        setIosAudioSession('auto');
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           const e = new Error('HTTPS環境またはマイク対応ブラウザで開いてください');
           e.name = 'NoMediaDevices';
@@ -2029,11 +2164,10 @@
             audio: {
               echoCancellation: false,
               noiseSuppression: false,
-              autoGainControl: false
+              autoGainControl: forTuner ? true : false
             }
           });
         } catch (err) {
-          // If iPadOS WebKit rejects custom audio constraints, retry with plain { audio: true }
           if (err && err.name !== 'NotAllowedError' && err.name !== 'PermissionDeniedError') {
             return await navigator.mediaDevices.getUserMedia({ audio: true });
           }
@@ -2055,7 +2189,8 @@
         return `マイクエラー (${name})`;
       }
 
-      async function toggleTuner() {
+      async function toggleTuner(forceStop = false) {
+        if (micActionBusy && forceStop !== true) return;
         const btn = document.getElementById('tunerToggleBtn');
         const msg = document.getElementById('tunerStatusMsg');
         const dot = document.getElementById('tunerTabDot');
@@ -2074,14 +2209,17 @@
             try { tunerAnalyser.disconnect(); } catch (e) {}
             tunerAnalyser = null;
           }
-          if (tunerSilentSink) {
-            try { tunerSilentSink.disconnect(); } catch (e) {}
-            tunerSilentSink = null;
+          if (tunerZeroGain) {
+            try { tunerZeroGain.disconnect(); } catch (e) {}
+            tunerZeroGain = null;
           }
           if (tunerStream) {
             tunerStream.getTracks().forEach(t => t.stop());
             tunerStream = null;
           }
+          tunerSmoothFreq = null;
+          const bar = document.getElementById('tunerInputBar');
+          if (bar) bar.style.width = '0%';
           syncIosAudioSession();
           btn.textContent = 'マイク起動';
           btn.className = 'hw-btn active-cyan px-4 py-2.5 rounded-xl text-xs font-bold shrink-0';
@@ -2097,24 +2235,39 @@
         if (state.micChecking) {
           await toggleMicCheck();
         }
+        micActionBusy = true;
+        micPipelinePending = true;
         try {
-          // Request mic FIRST under play-and-record session before ensureAudio()
-          tunerStream = await requestMicStream();
+          // Acquire mic stream FIRST with autoGainControl:true (proven on iPadOS/iOS)
+          tunerStream = await requestMicStream(true);
+          tunerStream.getAudioTracks().forEach(track => {
+            track.addEventListener('ended', () => {
+              if (state.tunerRunning) {
+                toggleTuner(true);
+                showToast('マイク接続が終了したためチューナーを停止しました');
+              }
+            }, { once: true });
+          });
           state.tunerRunning = true;
           ensureAudio();
+          if (audioCtx && audioCtx.state !== 'running') {
+            try { await audioCtx.resume(); } catch (e) {}
+          }
 
-          // Store nodes at module scope (prevents Safari GC) and connect via 0-gain sink to destination
-          // so iPadOS/iOS WebKit actively pulls live mic samples into tunerAnalyser!
           tunerSrc = audioCtx.createMediaStreamSource(tunerStream);
           tunerAnalyser = audioCtx.createAnalyser();
           tunerAnalyser.fftSize = 2048;
-          tunerBuf = new Float32Array(tunerAnalyser.fftSize);
-          tunerSilentSink = audioCtx.createGain();
-          tunerSilentSink.gain.value = 0.0;
+          tunerAnalyser.smoothingTimeConstant = 0;
+          tunerBuffer = new Float32Array(tunerAnalyser.fftSize);
 
+          tunerZeroGain = audioCtx.createGain();
+          tunerZeroGain.gain.value = 0;
           tunerSrc.connect(tunerAnalyser);
-          tunerAnalyser.connect(tunerSilentSink);
-          tunerSilentSink.connect(audioCtx.destination);
+          tunerAnalyser.connect(tunerZeroGain);
+          tunerZeroGain.connect(audioCtx.destination);
+
+          tunerSmoothFreq = null;
+          tunerSilentFrames = 0;
 
           btn.textContent = 'チューナー停止';
           btn.className = 'hw-btn active-rose px-4 py-2.5 rounded-xl text-xs font-bold shrink-0';
@@ -2123,10 +2276,17 @@
           updateTunerLoop();
         } catch (err) {
           state.tunerRunning = false;
-          syncIosAudioSession();
+          if (tunerStream) {
+            tunerStream.getTracks().forEach(t => t.stop());
+            tunerStream = null;
+          }
           const detail = formatMicError(err);
           msg.textContent = detail;
           showToast(detail);
+        } finally {
+          micPipelinePending = false;
+          micActionBusy = false;
+          syncIosAudioSession();
         }
       }
 
@@ -2191,10 +2351,24 @@
           await toggleTuner();
           showToast('録音のためチューナーを自動停止しました');
         }
+        micPipelinePending = true;
         try {
-          // Request mic FIRST under play-and-record session before ensureAudio()
-          recStream = await requestMicStream();
+          // Request mic FIRST under 'auto' session before ensureAudio()
+          recStream = await requestMicStream(false);
+          recStream.getAudioTracks().forEach(track => {
+            track.addEventListener('ended', () => {
+              if (state.recRunning) {
+                toggleRecording(true);
+                showToast('マイク接続が終了したため録音を停止しました');
+              } else if (state.micChecking) {
+                toggleMicCheck(true);
+              }
+            }, { once: true });
+          });
           ensureAudio();
+          if (audioCtx && audioCtx.state !== 'running') {
+            try { await audioCtx.resume(); } catch (e) {}
+          }
           recMicSrc = audioCtx.createMediaStreamSource(recStream);
           recMicGainNode = audioCtx.createGain();
           recMicGainNode.gain.value = state.micGain;
@@ -2222,6 +2396,7 @@
           startMicLevelMeter();
           return true;
         } catch (err) {
+          micPipelinePending = false;
           syncIosAudioSession();
           const detail = formatMicError(err);
           showToast(detail);
@@ -2286,7 +2461,7 @@
 
         function tick() {
           if (!recAnalyser) return;
-          recAnalyser.getFloatTimeDomainData(buf);
+          readTimeDomainFloat(recAnalyser, buf);
           let peak = 0;
           let sumSq = 0;
           for (let i = 0; i < buf.length; i++) {
@@ -2317,26 +2492,36 @@
         return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
       }
 
-      async function toggleMicCheck() {
+      async function toggleMicCheck(forceStop = false) {
+        if (micActionBusy && forceStop !== true) return;
         const btn = document.getElementById('micCheckBtn');
         if (state.recRunning) return;
         if (state.micChecking) {
           state.micChecking = false;
+          micPipelinePending = false;
           teardownMicPipeline();
           btn.textContent = 'レベル確認';
           btn.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-cyan-500/40 transition';
           document.getElementById('recStatusLabel').textContent = '待機中 (WAV録音)';
         } else {
-          const ok = await setupMicPipeline();
-          if (!ok) return;
-          state.micChecking = true;
-          btn.textContent = '確認停止';
-          btn.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-600 text-white border border-cyan-400 transition';
-          document.getElementById('recStatusLabel').textContent = '入力レベル確認中...';
+          micActionBusy = true;
+          try {
+            const ok = await setupMicPipeline();
+            if (!ok) return;
+            state.micChecking = true;
+            btn.textContent = '確認停止';
+            btn.className = 'text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-600 text-white border border-cyan-400 transition';
+            document.getElementById('recStatusLabel').textContent = '入力レベル確認中...';
+          } finally {
+            micPipelinePending = false;
+            micActionBusy = false;
+            syncIosAudioSession();
+          }
         }
       }
 
-      async function toggleRecording() {
+      async function toggleRecording(forceStop = false) {
+        if (micActionBusy && forceStop !== true) return;
         const btn = document.getElementById('recToggleBtn');
         const btnText = document.getElementById('recBtnText');
         const btnIcon = document.getElementById('recBtnIcon');
@@ -2345,8 +2530,10 @@
         const checkBtn = document.getElementById('micCheckBtn');
 
         if (!state.recRunning) {
-          const ok = await setupMicPipeline();
-          if (!ok) return;
+          micActionBusy = true;
+          try {
+            const ok = await setupMicPipeline();
+            if (!ok) return;
 
           state.micChecking = false;
           checkBtn.textContent = 'レベル確認';
@@ -2390,6 +2577,11 @@
           btn.className = 'hw-btn active-amber px-3.5 py-2.5 rounded-xl text-xs font-extrabold tracking-wider shrink-0 flex items-center gap-1.5';
           dot.className = 'w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_#f43f5e] animate-pulse';
           statusLbl.textContent = '録音中... (WAV)';
+          } finally {
+            micPipelinePending = false;
+            micActionBusy = false;
+            syncIosAudioSession();
+          }
         } else {
           state.recRunning = false;
           clearInterval(recTimerInterval);
@@ -2495,6 +2687,15 @@
           const midi = pcKeysDown.get(e.code);
           pcKeysDown.delete(e.code);
           handleKeyRelease(midi);
+        }
+      });
+
+      window.addEventListener('blur', () => {
+        if (pcKeysDown.size > 0) {
+          for (const midi of pcKeysDown.values()) {
+            handleKeyRelease(midi);
+          }
+          pcKeysDown.clear();
         }
       });
 
@@ -2747,8 +2948,15 @@
           state.metroVolume = parseFloat(e.target.value);
         });
 
-        // Tuner toggle
+        // Tuner toggle & sensitivity toggle
         document.getElementById('tunerToggleBtn').addEventListener('click', toggleTuner);
+        document.getElementById('tunerSensBtn').addEventListener('click', () => {
+          tunerHighSens = !tunerHighSens;
+          const b = document.getElementById('tunerSensBtn');
+          b.textContent = tunerHighSens ? '感度: 高' : '感度: 標準';
+          b.classList.toggle('text-emerald-300', tunerHighSens);
+          b.classList.toggle('text-slate-300', !tunerHighSens);
+        });
 
         // Recorder controls
         document.getElementById('recToggleBtn').addEventListener('click', toggleRecording);
@@ -2772,14 +2980,19 @@
           }
         });
 
+        const recPlayerEl = document.getElementById('recAudioPlayer');
+        if (recPlayerEl) {
+          const applyRecRate = () => { recPlayerEl.playbackRate = state.recPlaybackRate; };
+          recPlayerEl.addEventListener('loadedmetadata', applyRecRate);
+          recPlayerEl.addEventListener('play', applyRecRate);
+        }
         document.querySelectorAll('.rec-rate-btn').forEach(btn => {
           btn.addEventListener('click', () => {
             state.recPlaybackRate = parseFloat(btn.dataset.rate);
             document.querySelectorAll('.rec-rate-btn').forEach(b => {
               b.classList.toggle('active-cyan', parseFloat(b.dataset.rate) === state.recPlaybackRate);
             });
-            const player = document.getElementById('recAudioPlayer');
-            if (player) player.playbackRate = state.recPlaybackRate;
+            if (recPlayerEl) recPlayerEl.playbackRate = state.recPlaybackRate;
           });
         });
 
@@ -2849,7 +3062,12 @@
         document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
         document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') updateAudioBadge();
+          if (document.visibilityState === 'visible') {
+            if (audioCtx && audioCtx.state !== 'running' && (state.metroRunning || state.tunerRunning)) {
+              try { audioCtx.resume().then(updateAudioBadge).catch(() => {}); } catch (e) {}
+            }
+            updateAudioBadge();
+          }
         });
 
         renderBeatLeds();
