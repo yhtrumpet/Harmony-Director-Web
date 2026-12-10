@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
   <meta name="apple-mobile-web-app-title" content="Harmony Pro" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#0d1015" />
@@ -49,6 +49,13 @@
     /* Hardware subtle texture */
     .chassis {
       background: linear-gradient(180deg, #181d24 0%, #111418 100%);
+    }
+
+    .app-header {
+      padding-top: max(0.4rem, env(safe-area-inset-top));
+      padding-left: max(0.65rem, env(safe-area-inset-left));
+      padding-right: max(0.65rem, env(safe-area-inset-right));
+      padding-bottom: 0.4rem;
     }
 
     .hw-panel {
@@ -309,7 +316,7 @@
 <body class="chassis flex flex-col h-[100dvh] max-h-[100dvh] overflow-hidden select-none">
 
   <!-- Top Navigation / Status Bar -->
-  <header class="shrink-0 px-2.5 sm:px-3 py-1.5 border-b border-slate-800 bg-[#0d1015] flex items-center justify-between gap-2">
+  <header class="app-header shrink-0 border-b border-slate-800 bg-[#0d1015] flex items-center justify-between gap-2">
     <div class="flex items-center gap-2 min-w-0">
       <div class="w-7 h-7 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-700 flex items-center justify-center shadow-lg shadow-cyan-900/40 shrink-0">
         <svg class="w-4 h-4 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
