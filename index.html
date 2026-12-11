@@ -155,10 +155,61 @@
       -webkit-user-select: none;
     }
 
-    /* Ultra-short landscape screens (e.g. iPhone landscape) */
-    @media (max-height: 520px) {
+    /* Smartphone landscape ONLY (height <= 500px in landscape; tablets >= 744px tall, PCs, and portrait phones remain 100% unchanged) */
+    @media (max-height: 500px) and (orientation: landscape) {
+      html, body {
+        height: auto !important;
+        min-height: 100dvh;
+        max-height: none !important;
+        overflow-y: auto !important;
+        overflow-x: hidden;
+      }
       .compact-hide-short { display: none !important; }
-      .piano-container { min-height: 76px; }
+      .app-header {
+        padding-top: 0.25rem;
+        padding-bottom: 0.25rem;
+      }
+      main.app-main {
+        overflow: visible !important;
+        gap: 4px !important;
+        padding: 4px 8px !important;
+      }
+      /* Place OLED & Temperament panel side-by-side horizontally on wide landscape phone */
+      .row1-grid {
+        grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
+        gap: 6px !important;
+      }
+      .oled-card {
+        grid-column: span 5 / span 5 !important;
+        padding: 5px 8px !important;
+      }
+      .ctrl-card {
+        grid-column: span 7 / span 7 !important;
+        padding: 5px 8px !important;
+        gap: 4px !important;
+      }
+      .ctrl-card .ctrl-row-divider {
+        padding-top: 4px !important;
+      }
+      .tab-bar-wrap .tab-btn {
+        padding-top: 3px !important;
+        padding-bottom: 3px !important;
+      }
+      .tab-content-wrap {
+        padding: 5px 8px !important;
+      }
+      .tab-content-wrap .tab-panel[aria-hidden="true"] {
+        display: none !important;
+      }
+      /* Guarantee full, playable piano keyboard in smartphone landscape */
+      .piano-section {
+        flex: 0 0 auto !important;
+        min-height: 160px !important;
+        height: 165px !important;
+      }
+      .piano-container {
+        min-height: 128px !important;
+      }
     }
 
     /* Smartphone portrait ONLY (strictly < 640px portrait; tablets >= 744px and PCs remain 100% unchanged) */
@@ -414,7 +465,7 @@
   <main class="app-main flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 max-w-[1400px] w-full mx-auto overflow-hidden">
 
     <!-- Row 1: OLED Display + Primary Controls -->
-    <div class="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-2">
+    <div class="row1-grid shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-2">
 
       <!-- OLED Monitor (Live Chord, Temperament, Cent Offsets) -->
       <section class="oled-card lg:col-span-5 oled-screen rounded-xl p-2 sm:p-2.5 flex flex-col justify-between overflow-hidden">
