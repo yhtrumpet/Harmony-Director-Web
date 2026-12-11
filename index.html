@@ -161,6 +161,75 @@
       .piano-container { min-height: 76px; }
     }
 
+    /* Smartphone portrait ONLY (strictly < 640px portrait; tablets >= 744px and PCs remain 100% unchanged) */
+    @media (max-width: 639px) and (orientation: portrait) {
+      main.app-main {
+        gap: 4px !important;
+        padding: 4px 6px !important;
+      }
+      .app-header {
+        padding-top: max(0.3rem, env(safe-area-inset-top));
+        padding-bottom: 0.3rem;
+      }
+      .oled-card {
+        padding: 6px 8px !important;
+      }
+      .oled-card .oled-bottom-strip {
+        margin-top: 4px !important;
+        padding-top: 4px !important;
+      }
+      .ctrl-card {
+        padding: 6px 8px !important;
+        gap: 5px !important;
+      }
+      .ctrl-card .ctrl-row-divider {
+        padding-top: 5px !important;
+      }
+      .ctrl-card .compact-hide-short {
+        margin-bottom: 2px !important;
+      }
+      .ctrl-card #pitchDownBtn,
+      .ctrl-card #pitchUpBtn {
+        width: 24px;
+        height: 24px;
+      }
+      .tab-bar-wrap .tab-btn {
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
+      }
+      /* Stop hidden tall tabs from inflating empty void on portrait phones */
+      .tab-content-wrap {
+        padding: 6px 8px !important;
+        max-height: 158px;
+        overflow-y: auto;
+      }
+      .tab-content-wrap .tab-panel[aria-hidden="true"] {
+        display: none !important;
+      }
+      .tab-content-wrap #tab-sound {
+        gap: 6px !important;
+      }
+      .tab-content-wrap #voiceButtons button,
+      .tab-content-wrap #holdButtons button {
+        padding-top: 4px !important;
+        padding-bottom: 4px !important;
+      }
+      /* Give the portrait smartphone piano comfortable playable height (~2.5x taller) */
+      .piano-section {
+        min-height: 185px !important;
+      }
+      .piano-container {
+        min-height: 150px !important;
+      }
+      .white-key {
+        padding-bottom: 6px;
+      }
+      .black-key {
+        height: 58%;
+        padding-bottom: 5px;
+      }
+    }
+
     .white-key {
       position: relative;
       flex: 1 1 0%;
@@ -342,13 +411,13 @@
   </header>
 
   <!-- Main Console Area (Fits 100dvh without vertical scroll on all devices) -->
-  <main class="flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 max-w-[1400px] w-full mx-auto overflow-hidden">
+  <main class="app-main flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 max-w-[1400px] w-full mx-auto overflow-hidden">
 
     <!-- Row 1: OLED Display + Primary Controls -->
     <div class="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-2">
 
       <!-- OLED Monitor (Live Chord, Temperament, Cent Offsets) -->
-      <section class="lg:col-span-5 oled-screen rounded-xl p-2 sm:p-2.5 flex flex-col justify-between overflow-hidden">
+      <section class="oled-card lg:col-span-5 oled-screen rounded-xl p-2 sm:p-2.5 flex flex-col justify-between overflow-hidden">
         <div class="flex items-start justify-between gap-2 min-w-0">
           <div class="min-w-0 flex-1">
             <div class="flex items-center gap-1 flex-nowrap overflow-x-auto">
@@ -368,7 +437,7 @@
         </div>
 
         <!-- Active Notes & Cent Deviations (Single-line non-wrapping strip) -->
-        <div class="mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-between gap-2 min-w-0">
+        <div class="oled-bottom-strip mt-1.5 pt-1.5 border-t border-slate-800/80 flex items-center justify-between gap-2 min-w-0">
           <div id="oledActiveNotes" class="flex items-center gap-1 flex-nowrap overflow-x-auto min-w-0 flex-1 h-[24px]">
             <span class="text-[10px] sm:text-[11px] text-slate-500 whitespace-nowrap">発音中の音と純正律セント補正値がここに表示されます</span>
           </div>
@@ -379,7 +448,7 @@
       </section>
 
       <!-- Temperament & Pitch Panel -->
-      <section class="lg:col-span-7 hw-panel rounded-xl p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 sm:gap-2">
+      <section class="ctrl-card lg:col-span-7 hw-panel rounded-xl p-2 sm:p-2.5 flex flex-col justify-between gap-1.5 sm:gap-2">
         <!-- Temperament Mode + A4 Pitch -->
         <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-2 items-center">
           <div class="sm:col-span-7">
@@ -410,7 +479,7 @@
         </div>
 
         <!-- Key (Root) + Transpose -->
-        <div class="grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-2 items-center pt-1.5 border-t border-slate-800/80">
+        <div class="ctrl-row-divider grid grid-cols-1 sm:grid-cols-12 gap-1.5 sm:gap-2 items-center pt-1.5 border-t border-slate-800/80">
           <div class="sm:col-span-7">
             <div class="compact-hide-short flex items-center justify-between mb-0.5">
               <span class="text-[9px] sm:text-[10px] font-bold text-slate-400 uppercase tracking-wider">主音 / 調性 (KEY)</span>
@@ -437,7 +506,7 @@
     <!-- Row 2: Function Tabs (Voice/Hold, Chord Cadence Pads, Metronome, Tuner, Recorder) -->
     <section class="shrink-0 hw-panel rounded-xl overflow-hidden">
       <!-- Tab Bar -->
-      <div class="flex items-center justify-between bg-[#14181f] border-b border-slate-800 px-1.5 sm:px-2 pt-1 gap-1 overflow-x-auto">
+      <div class="tab-bar-wrap flex items-center justify-between bg-[#14181f] border-b border-slate-800 px-1.5 sm:px-2 pt-1 gap-1 overflow-x-auto">
         <div class="flex items-center gap-0.5 sm:gap-1" role="tablist">
           <button type="button" data-tab="sound" class="tab-btn px-2 sm:px-3 py-1.5 text-[11px] sm:text-xs font-bold rounded-t-lg border-b-2 border-cyan-400 text-cyan-300 bg-[#1c222b] whitespace-nowrap">
             音色・ホールド
@@ -467,7 +536,7 @@
       </div>
 
       <!-- Tab Content Area (CSS Grid stack keeps height 100% fixed across all tabs & compact for 1-screen fit) -->
-      <div class="p-2 sm:p-2.5 grid items-center">
+      <div class="tab-content-wrap p-2 sm:p-2.5 grid items-center">
 
         <!-- TAB 1: Voice, Hold Mode, Volume/Tone -->
         <div id="tab-sound" class="tab-panel col-start-1 row-start-1 transition-opacity duration-150 grid grid-cols-1 md:grid-cols-12 gap-2 items-center" aria-hidden="false">
@@ -739,7 +808,7 @@
     </section>
 
     <!-- Row 3: Keyboard Control Bar + Flexible Full-Height Multi-Touch Piano -->
-    <section class="flex-1 min-h-[128px] hw-panel rounded-xl overflow-hidden flex flex-col">
+    <section class="piano-section flex-1 min-h-[128px] hw-panel rounded-xl overflow-hidden flex flex-col">
       <div class="shrink-0 px-2 sm:px-3 py-1 bg-[#14181f] border-b border-slate-800 flex items-center justify-between gap-1.5 overflow-x-auto">
         <div class="flex items-center gap-1 shrink-0">
           <span class="text-[10px] font-bold text-slate-400 uppercase hidden sm:inline mr-0.5">オクターブ</span>
