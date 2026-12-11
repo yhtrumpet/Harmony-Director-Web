@@ -155,60 +155,29 @@
       -webkit-user-select: none;
     }
 
-    /* Smartphone landscape ONLY (height <= 500px in landscape; tablets >= 744px tall, PCs, and portrait phones remain 100% unchanged) */
+    /* Smartphone landscape ONLY (height <= 500px AND landscape): fold upper panels so keyboard fills screen.
+       Smartphone portrait, iPad, tablet, Chromebook, and PC NEVER match this query. */
     @media (max-height: 500px) and (orientation: landscape) {
-      html, body {
-        height: auto !important;
-        min-height: 100dvh;
-        max-height: none !important;
-        overflow-y: auto !important;
-        overflow-x: hidden;
-      }
       .compact-hide-short { display: none !important; }
+      .land-only-btn { display: inline-flex !important; }
+      body:not(.land-panels-open) .land-collapsible {
+        display: none !important;
+      }
+      body.land-panels-open .piano-section {
+        display: none !important;
+      }
+      body.land-panels-open main.app-main {
+        overflow-y: auto !important;
+      }
+      body.land-panels-open .tab-content-wrap .tab-panel[aria-hidden="true"] {
+        display: none !important;
+      }
       .app-header {
         padding-top: 0.25rem;
         padding-bottom: 0.25rem;
       }
-      main.app-main {
-        overflow: visible !important;
-        gap: 4px !important;
-        padding: 4px 8px !important;
-      }
-      /* Place OLED & Temperament panel side-by-side horizontally on wide landscape phone */
-      .row1-grid {
-        grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
-        gap: 6px !important;
-      }
-      .oled-card {
-        grid-column: span 5 / span 5 !important;
-        padding: 5px 8px !important;
-      }
-      .ctrl-card {
-        grid-column: span 7 / span 7 !important;
-        padding: 5px 8px !important;
-        gap: 4px !important;
-      }
-      .ctrl-card .ctrl-row-divider {
-        padding-top: 4px !important;
-      }
-      .tab-bar-wrap .tab-btn {
-        padding-top: 3px !important;
-        padding-bottom: 3px !important;
-      }
-      .tab-content-wrap {
-        padding: 5px 8px !important;
-      }
-      .tab-content-wrap .tab-panel[aria-hidden="true"] {
-        display: none !important;
-      }
-      /* Guarantee full, playable piano keyboard in smartphone landscape */
-      .piano-section {
-        flex: 0 0 auto !important;
-        min-height: 160px !important;
-        height: 165px !important;
-      }
       .piano-container {
-        min-height: 128px !important;
+        min-height: 120px;
       }
     }
 
@@ -454,7 +423,8 @@
       </div>
     </div>
 
-    <div class="flex items-center gap-2 shrink-0">
+    <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+      <button id="landPanelToggleBtn" type="button" class="land-only-btn hidden hw-btn px-2.5 py-1 rounded-lg text-[11px] font-bold text-cyan-300 border-cyan-500/40 whitespace-nowrap items-center gap-1">設定を開く</button>
       <button id="panicBtn" type="button" class="hw-btn active-rose px-2.5 sm:px-3 py-1 rounded-lg text-[11px] sm:text-xs font-bold tracking-wider flex items-center gap-1">
         <span>ALL OFF</span>
       </button>
@@ -465,7 +435,7 @@
   <main class="app-main flex-1 min-h-0 flex flex-col gap-1.5 sm:gap-2 p-1.5 sm:p-2.5 max-w-[1400px] w-full mx-auto overflow-hidden">
 
     <!-- Row 1: OLED Display + Primary Controls -->
-    <div class="row1-grid shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-2">
+    <div class="land-collapsible shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-1.5 sm:gap-2">
 
       <!-- OLED Monitor (Live Chord, Temperament, Cent Offsets) -->
       <section class="oled-card lg:col-span-5 oled-screen rounded-xl p-2 sm:p-2.5 flex flex-col justify-between overflow-hidden">
@@ -555,7 +525,7 @@
     </div>
 
     <!-- Row 2: Function Tabs (Voice/Hold, Chord Cadence Pads, Metronome, Tuner, Recorder) -->
-    <section class="shrink-0 hw-panel rounded-xl overflow-hidden">
+    <section class="land-collapsible shrink-0 hw-panel rounded-xl overflow-hidden">
       <!-- Tab Bar -->
       <div class="tab-bar-wrap flex items-center justify-between bg-[#14181f] border-b border-slate-800 px-1.5 sm:px-2 pt-1 gap-1 overflow-x-auto">
         <div class="flex items-center gap-0.5 sm:gap-1" role="tablist">
@@ -3252,6 +3222,25 @@
 
         // Panic / All Off
         document.getElementById('panicBtn').addEventListener('click', allNotesOff);
+
+        // Smartphone landscape-only panel fold toggle
+        const landToggleBtn = document.getElementById('landPanelToggleBtn');
+        function syncLandToggleBtn() {
+          const isOpen = document.body.classList.contains('land-panels-open');
+          landToggleBtn.textContent = isOpen ? '鍵盤に戻る' : '設定を開く';
+          landToggleBtn.classList.toggle('active-amber', isOpen);
+          landToggleBtn.classList.toggle('text-cyan-300', !isOpen);
+        }
+        landToggleBtn.addEventListener('click', () => {
+          document.body.classList.toggle('land-panels-open');
+          syncLandToggleBtn();
+        });
+        window.addEventListener('resize', () => {
+          if (window.innerHeight > 500 && document.body.classList.contains('land-panels-open')) {
+            document.body.classList.remove('land-panels-open');
+            syncLandToggleBtn();
+          }
+        });
 
         // Keyboard controls
         document.getElementById('octDownBtn').addEventListener('click', () => changeOctave(-1));
