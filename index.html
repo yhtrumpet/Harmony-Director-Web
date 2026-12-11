@@ -572,38 +572,64 @@
               </div>
             </div>
 
-            <!-- Time Sig + Subdivision + Metronome Tone -->
-            <div class="md:col-span-4 grid grid-cols-3 gap-1.5">
-              <div>
-                <div class="text-[10px] font-bold text-slate-400 mb-1">拍子</div>
-                <select id="timeSigSelect" class="w-full bg-[#11161d] border border-slate-700 rounded-lg px-1.5 py-1.5 text-[11px] font-bold text-slate-200 focus:outline-none focus:border-cyan-400">
-                  <option value="1">1/4 拍子</option>
-                  <option value="2">2/4 拍子</option>
-                  <option value="3">3/4 拍子</option>
-                  <option value="4" selected>4/4 拍子</option>
-                  <option value="5">5/4 拍子</option>
-                  <option value="6">6/8 拍子</option>
-                  <option value="0">アクセントなし</option>
-                </select>
+            <!-- Time Sig + Subdivision + Metronome Tone + HD-style Off-beat Volume Mixer -->
+            <div class="md:col-span-4 space-y-1.5">
+              <div class="grid grid-cols-3 gap-1.5">
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 mb-0.5">拍子</div>
+                  <select id="timeSigSelect" class="w-full bg-[#11161d] border border-slate-700 rounded-lg px-1.5 py-1 text-[11px] font-bold text-slate-200 focus:outline-none focus:border-cyan-400">
+                    <option value="1">1/4 拍子</option>
+                    <option value="2">2/4 拍子</option>
+                    <option value="3">3/4 拍子</option>
+                    <option value="4" selected>4/4 拍子</option>
+                    <option value="5">5/4 拍子</option>
+                    <option value="6">6/8 拍子</option>
+                    <option value="0">アクセントなし</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 mb-0.5">分割拍</div>
+                  <select id="subdivSelect" class="w-full bg-[#11161d] border border-slate-700 rounded-lg px-1.5 py-1 text-[11px] font-bold text-slate-200 focus:outline-none focus:border-cyan-400">
+                    <option value="1">♩ 4分音符</option>
+                    <option value="2">♫ 8分音符</option>
+                    <option value="3">3連符</option>
+                    <option value="4">♬ 4連 (16分)</option>
+                  </select>
+                </div>
+                <div>
+                  <div class="text-[10px] font-bold text-slate-400 mb-0.5">音色</div>
+                  <select id="metroToneSelect" class="w-full bg-[#11161d] border border-slate-700 rounded-lg px-1.5 py-1 text-[11px] font-bold text-amber-300 focus:outline-none focus:border-amber-400">
+                    <option value="electronic_high">電子音 (高・強)</option>
+                    <option value="electronic_std">電子音 (標準)</option>
+                    <option value="woodblock">ウッドブロック</option>
+                    <option value="rimshot">リムショット</option>
+                    <option value="bell">ベル / チャイム</option>
+                  </select>
+                </div>
               </div>
-              <div>
-                <div class="text-[10px] font-bold text-slate-400 mb-1">分割拍</div>
-                <select id="subdivSelect" class="w-full bg-[#11161d] border border-slate-700 rounded-lg px-1.5 py-1.5 text-[11px] font-bold text-slate-200 focus:outline-none focus:border-cyan-400">
-                  <option value="1">♩ 4分音符</option>
-                  <option value="2">♫ 8分音符</option>
-                  <option value="3">3連符</option>
-                  <option value="4">♬ 16分音符</option>
-                </select>
-              </div>
-              <div>
-                <div class="text-[10px] font-bold text-slate-400 mb-1">音色</div>
-                <select id="metroToneSelect" class="w-full bg-[#11161d] border border-slate-700 rounded-lg px-1.5 py-1.5 text-[11px] font-bold text-amber-300 focus:outline-none focus:border-amber-400">
-                  <option value="electronic_high">電子音 (高・強)</option>
-                  <option value="electronic_std">電子音 (標準)</option>
-                  <option value="woodblock">ウッドブロック</option>
-                  <option value="rimshot">リムショット</option>
-                  <option value="bell">ベル / チャイム</option>
-                </select>
+              <!-- Individual Off-Beat Subdivision Volume Sliders (8th / Triplet / 16th) -->
+              <div class="grid grid-cols-3 gap-1.5">
+                <div id="subVolBox2" class="bg-[#11161d] border border-slate-800 rounded-lg px-1.5 py-1 transition-colors">
+                  <div class="flex items-center justify-between text-[9px] font-bold mb-0.5">
+                    <span class="text-slate-300">♫ 8分裏</span>
+                    <span id="subVol8Label" class="font-mono text-cyan-300">65%</span>
+                  </div>
+                  <input id="subVol8Slider" type="range" min="0" max="1" step="0.05" value="0.65" class="hw-slider w-full" aria-label="8分音符の裏拍音量" />
+                </div>
+                <div id="subVolBox3" class="bg-[#11161d] border border-slate-800 rounded-lg px-1.5 py-1 transition-colors">
+                  <div class="flex items-center justify-between text-[9px] font-bold mb-0.5">
+                    <span class="text-slate-300">3連裏</span>
+                    <span id="subVol3Label" class="font-mono text-cyan-300">65%</span>
+                  </div>
+                  <input id="subVol3Slider" type="range" min="0" max="1" step="0.05" value="0.65" class="hw-slider w-full" aria-label="3連符の裏拍音量" />
+                </div>
+                <div id="subVolBox4" class="bg-[#11161d] border border-slate-800 rounded-lg px-1.5 py-1 transition-colors">
+                  <div class="flex items-center justify-between text-[9px] font-bold mb-0.5">
+                    <span class="text-slate-300">♬ 4連裏</span>
+                    <span id="subVol16Label" class="font-mono text-cyan-300">60%</span>
+                  </div>
+                  <input id="subVol16Slider" type="range" min="0" max="1" step="0.05" value="0.60" class="hw-slider w-full" aria-label="4連符の裏拍音量" />
+                </div>
               </div>
             </div>
           </div>
@@ -857,6 +883,9 @@
         subdivision: 1,
         metroTone: 'electronic_high',
         metroVolume: 0.6,
+        subVol8: 0.65,
+        subVol3: 0.65,
+        subVol16: 0.60,
 
         // Tuner
         tunerRunning: false,
@@ -879,6 +908,11 @@
         if (['off', 'toggle', 'chord'].includes(saved.holdMode)) state.holdMode = saved.holdMode;
         if (['en', 'do'].includes(saved.labelMode)) state.labelMode = saved.labelMode;
         if (['electronic_high', 'electronic_std', 'woodblock', 'rimshot', 'bell'].includes(saved.metroTone)) state.metroTone = saved.metroTone;
+        if ([0, 1, 2, 3, 4, 5, 6].includes(saved.beatsPerBar)) state.beatsPerBar = saved.beatsPerBar;
+        if ([1, 2, 3, 4].includes(saved.subdivision)) state.subdivision = saved.subdivision;
+        if (typeof saved.subVol8 === 'number' && saved.subVol8 >= 0 && saved.subVol8 <= 1) state.subVol8 = saved.subVol8;
+        if (typeof saved.subVol3 === 'number' && saved.subVol3 >= 0 && saved.subVol3 <= 1) state.subVol3 = saved.subVol3;
+        if (typeof saved.subVol16 === 'number' && saved.subVol16 >= 0 && saved.subVol16 <= 1) state.subVol16 = saved.subVol16;
       } catch (e) { /* ignore storage errors */ }
 
       function savePrefs() {
@@ -890,7 +924,12 @@
             voice: state.voice,
             holdMode: state.holdMode,
             labelMode: state.labelMode,
-            metroTone: state.metroTone
+            metroTone: state.metroTone,
+            beatsPerBar: state.beatsPerBar,
+            subdivision: state.subdivision,
+            subVol8: state.subVol8,
+            subVol3: state.subVol3,
+            subVol16: state.subVol16
           }));
         } catch (e) { /* ignore */ }
       }
@@ -916,6 +955,8 @@
       let chordHoldNeedsClear = false;
       let cadenceTimerIds = [];
 
+      const isIOSDevice = /iPad|iPhone|iPod/.test(navigator.userAgent || '') ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
       let iosAudioUnlocked = false;
       let iosUnlockEl = null;
 
@@ -928,9 +969,21 @@
       let micPipelinePending = false;
       let micActionBusy = false;
 
+      function pauseIosSilentKeepAlive() {
+        if (iosUnlockEl) {
+          try { iosUnlockEl.pause(); } catch (e) {}
+        }
+        iosAudioUnlocked = false;
+      }
+
       function syncIosAudioSession() {
         const micActive = state.tunerRunning || state.recRunning || state.micChecking || micPipelinePending;
-        setIosAudioSession(micActive ? 'auto' : 'playback');
+        if (micActive) {
+          pauseIosSilentKeepAlive();
+          setIosAudioSession('auto');
+        } else {
+          setIosAudioSession('playback');
+        }
       }
 
       function readTimeDomainFloat(analyser, targetBuf) {
@@ -946,22 +999,24 @@
       }
 
       function unlockIosPlaybackSession() {
-        // 1. Safari 17+ AudioSession API: use 'play-and-record' when mic is active, 'playback' otherwise
+        // 1. Safari 17+ AudioSession API: 'auto' when mic is active, 'playback' (bypasses silent switch) otherwise
         syncIosAudioSession();
         const micActive = state.tunerRunning || state.recRunning || state.micChecking || micPipelinePending;
-        // 2. Classic iOS/iPadOS Safari AVAudioSession switch via tiny silent WAV <audio> element (skip while mic is active)
-        if (!iosAudioUnlocked && !micActive) {
+        // 2. iOS/iPadOS Safari AVAudioSession Playback keep-alive via looping silent <audio> (bypasses mute/bell switch)
+        if (isIOSDevice && !micActive && (!iosAudioUnlocked || (iosUnlockEl && iosUnlockEl.paused))) {
           try {
             if (!iosUnlockEl) {
               iosUnlockEl = document.createElement('audio');
               iosUnlockEl.setAttribute('playsinline', '');
               iosUnlockEl.setAttribute('webkit-playsinline', '');
-              // 44-byte valid 1-sample silent PCM WAV
+              iosUnlockEl.loop = true;
+              iosUnlockEl.volume = 1.0;
+              // Valid silent PCM WAV (keeps hardware AVAudioSession in Playback mode on iPadOS/iOS)
               iosUnlockEl.src = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
             }
             const p = iosUnlockEl.play();
             if (p && typeof p.then === 'function') {
-              p.then(() => { iosAudioUnlocked = true; }).catch(() => {});
+              p.then(() => { iosAudioUnlocked = true; }).catch(() => { iosAudioUnlocked = false; });
             } else {
               iosAudioUnlocked = true;
             }
@@ -1772,125 +1827,159 @@
         }, flashMs);
       }
 
-      function scheduleMetronomeClick(time, isMainBeat, isAccent) {
-        const tone = state.metroTone;
-        const baseVol = (isMainBeat ? 0.65 : 0.32) * state.metroVolume;
+      function getMetronomeBuffer(tone, tier, sr) {
+        if (!scheduleMetronomeClick.bufCache) {
+          scheduleMetronomeClick.bufCache = new Map();
+        }
+        const key = `${sr}_${tone}_${tier}`;
+        const cached = scheduleMetronomeClick.bufCache.get(key);
+        if (cached) return cached;
+
+        const isAccent = tier === 'accent';
+        const isMain = tier === 'main';
+        const durMap = {
+          electronic_high: 0.050,
+          electronic_std: 0.052,
+          woodblock: 0.062,
+          rimshot: 0.040,
+          bell: 0.105
+        };
+        const durSec = durMap[tone] || 0.06;
+        const len = Math.ceil(sr * durSec);
+        const buf = audioCtx.createBuffer(1, len, sr);
+        const ch = buf.getChannelData(0);
+        const fadeOutLen = Math.max(1, Math.round(sr * 0.004));
+        const fadeOutStart = len - fadeOutLen;
 
         if (tone === 'electronic_high') {
-          // High-pitched, piercing digital metronome beep that cuts through full ensembles
-          const osc = audioCtx.createOscillator();
-          const osc2 = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = 'square';
-          osc2.type = 'sine';
-          const freq = isAccent ? 3136 : (isMainBeat ? 2349 : 1760); // G7 / D7 / A6
-          osc.frequency.setValueAtTime(freq, time);
-          osc2.frequency.setValueAtTime(freq * 1.5, time);
-
-          const filter = audioCtx.createBiquadFilter();
-          filter.type = 'bandpass';
-          filter.frequency.setValueAtTime(freq, time);
-          filter.Q.value = 1.4;
-
-          gain.gain.setValueAtTime(Math.max(baseVol * 0.85, 0.001), time);
-          gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.042);
-
-          osc.connect(filter);
-          osc2.connect(filter);
-          filter.connect(gain);
-          gain.connect(appMixBus);
-          osc.start(time);
-          osc2.start(time);
-          osc.stop(time + 0.048);
-          osc2.stop(time + 0.048);
-          return;
-        }
-
-        if (tone === 'electronic_std') {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          osc.type = 'triangle';
-          osc.frequency.setValueAtTime(isAccent ? 1660 : (isMainBeat ? 1175 : 830), time);
-          gain.gain.setValueAtTime(Math.max(baseVol * 0.85, 0.001), time);
-          gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.045);
-          osc.connect(gain);
-          gain.connect(appMixBus);
-          osc.start(time);
-          osc.stop(time + 0.05);
-          return;
-        }
-
-        if (tone === 'woodblock') {
-          const osc = audioCtx.createOscillator();
-          const gain = audioCtx.createGain();
-          const fStart = isAccent ? 1180 : (isMainBeat ? 860 : 640);
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(fStart * 1.18, time);
-          osc.frequency.exponentialRampToValueAtTime(fStart, time + 0.014);
-          gain.gain.setValueAtTime(Math.max(baseVol * 1.0, 0.001), time);
-          gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.055);
-          osc.connect(gain);
-          gain.connect(appMixBus);
-          osc.start(time);
-          osc.stop(time + 0.06);
-          return;
-        }
-
-        if (tone === 'rimshot') {
-          // Crisp percussive noise burst + sharp click transient
-          const bufLen = Math.floor(audioCtx.sampleRate * 0.035);
-          const noiseBuf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
-          const data = noiseBuf.getChannelData(0);
-          for (let i = 0; i < bufLen; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufLen * 0.18));
+          // Piercing digital beep (G7 / D7 / A6) with band-limited harmonics & smooth attack
+          const f = isAccent ? 3136 : (isMain ? 2349 : 1760);
+          const attackLen = Math.max(1, Math.round(sr * 0.001));
+          const decayRate = Math.log(4000) / 0.042;
+          for (let i = 0; i < len; i++) {
+            const t = i / sr;
+            const atk = i < attackLen ? 0.5 * (1 - Math.cos((Math.PI * i) / attackLen)) : 1.0;
+            const dec = Math.exp(-decayRate * t);
+            const tail = i > fadeOutStart ? (len - i) / fadeOutLen : 1.0;
+            const w = 0.55 * Math.sin(2 * Math.PI * f * t)
+                    + 0.30 * Math.sin(2 * Math.PI * f * 1.5 * t)
+                    + 0.15 * Math.sin(2 * Math.PI * f * 3.0 * t);
+            ch[i] = w * atk * dec * tail;
           }
-          const noise = audioCtx.createBufferSource();
-          noise.buffer = noiseBuf;
-          const filter = audioCtx.createBiquadFilter();
-          filter.type = 'highpass';
-          filter.frequency.setValueAtTime(isAccent ? 2200 : 1400, time);
-          const nGain = audioCtx.createGain();
-          nGain.gain.setValueAtTime(Math.max(baseVol * 1.15, 0.001), time);
-          nGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.032);
-          noise.connect(filter);
-          filter.connect(nGain);
-          nGain.connect(appMixBus);
-          noise.start(time);
+        } else if (tone === 'electronic_std') {
+          const f = isAccent ? 1660 : (isMain ? 1175 : 830);
+          const attackLen = Math.max(1, Math.round(sr * 0.001));
+          const decayRate = Math.log(4000) / 0.045;
+          for (let i = 0; i < len; i++) {
+            const t = i / sr;
+            const atk = i < attackLen ? 0.5 * (1 - Math.cos((Math.PI * i) / attackLen)) : 1.0;
+            const dec = Math.exp(-decayRate * t);
+            const tail = i > fadeOutStart ? (len - i) / fadeOutLen : 1.0;
+            const tri = (2 / Math.PI) * Math.asin(Math.sin(2 * Math.PI * f * t));
+            ch[i] = tri * atk * dec * tail;
+          }
+        } else if (tone === 'woodblock') {
+          const fEnd = isAccent ? 1180 : (isMain ? 860 : 640);
+          const fStart = fEnd * 1.18;
+          const attackLen = Math.max(1, Math.round(sr * 0.001));
+          const decayRate = Math.log(4500) / 0.055;
+          let phase = 0;
+          for (let i = 0; i < len; i++) {
+            const t = i / sr;
+            const fInst = t < 0.014 ? fStart * Math.pow(fEnd / fStart, t / 0.014) : fEnd;
+            const atk = i < attackLen ? 0.5 * (1 - Math.cos((Math.PI * i) / attackLen)) : 1.0;
+            const dec = Math.exp(-decayRate * t);
+            const tail = i > fadeOutStart ? (len - i) / fadeOutLen : 1.0;
+            ch[i] = Math.sin(phase) * atk * dec * tail;
+            phase += (2 * Math.PI * fInst) / sr;
+          }
+        } else if (tone === 'rimshot') {
+          // Deterministic fixed-seed noise + triangle body for 100% consistent rimshot per beat
+          const fStart = isAccent ? 950 : (isMain ? 620 : 500);
+          const fEnd = 240;
+          const hpCut = isAccent ? 2200 : 1400;
+          const rc = 1 / (2 * Math.PI * hpCut);
+          const dt = 1 / sr;
+          const alpha = rc / (rc + dt);
+          const attackLen = Math.max(1, Math.round(sr * 0.0006));
+          const noiseDecay = Math.log(4000) / 0.032;
+          const bodyDecay = Math.log(4000) / 0.025;
+          let seed = isAccent ? 0x9E3779B9 : (isMain ? 0x85EBCA6B : 0xC2B2AE35);
+          let prevX = 0, prevY = 0, phase = 0;
+          for (let i = 0; i < len; i++) {
+            const t = i / sr;
+            // xorshift32 deterministic PRNG
+            seed ^= (seed << 13);
+            seed ^= (seed >>> 17);
+            seed ^= (seed << 5);
+            const x = ((seed >>> 0) / 0xFFFFFFFF) * 2 - 1;
+            const y = alpha * (prevY + x - prevX);
+            prevX = x;
+            prevY = y;
 
-          const body = audioCtx.createOscillator();
-          const bGain = audioCtx.createGain();
-          body.type = 'triangle';
-          body.frequency.setValueAtTime(isAccent ? 950 : 620, time);
-          body.frequency.exponentialRampToValueAtTime(240, time + 0.02);
-          bGain.gain.setValueAtTime(Math.max(baseVol * 0.6, 0.001), time);
-          bGain.gain.exponentialRampToValueAtTime(0.0001, time + 0.025);
-          body.connect(bGain);
-          bGain.connect(appMixBus);
-          body.start(time);
-          body.stop(time + 0.028);
-          return;
+            const atk = i < attackLen ? 0.5 * (1 - Math.cos((Math.PI * i) / attackLen)) : 1.0;
+            const tail = i > fadeOutStart ? (len - i) / fadeOutLen : 1.0;
+            const nPart = y * Math.exp(-noiseDecay * t) * 0.72;
+
+            const fInst = t < 0.02 ? fStart * Math.pow(fEnd / fStart, t / 0.02) : fEnd;
+            const tri = (2 / Math.PI) * Math.asin(Math.sin(phase));
+            const bPart = tri * Math.exp(-bodyDecay * t) * 0.48;
+            phase += (2 * Math.PI * fInst) / sr;
+
+            ch[i] = Math.max(-1, Math.min(1, (nPart + bPart) * atk * tail));
+          }
+        } else {
+          // 'bell' (Bright chime)
+          const f = isAccent ? 2637 : (isMain ? 1760 : 1318);
+          const attackLen = Math.max(1, Math.round(sr * 0.0015));
+          const decayRate = Math.log(4500) / 0.095;
+          for (let i = 0; i < len; i++) {
+            const t = i / sr;
+            const atk = i < attackLen ? 0.5 * (1 - Math.cos((Math.PI * i) / attackLen)) : 1.0;
+            const dec = Math.exp(-decayRate * t);
+            const tail = i > fadeOutStart ? (len - i) / fadeOutLen : 1.0;
+            const w = 0.5 * (Math.sin(2 * Math.PI * f * t) + Math.sin(2 * Math.PI * f * 2.756 * t));
+            ch[i] = w * atk * dec * tail;
+          }
         }
 
-        // 'bell' (Bright chime)
-        const osc1 = audioCtx.createOscillator();
-        const osc2 = audioCtx.createOscillator();
-        const gain = audioCtx.createGain();
-        const f = isAccent ? 2637 : (isMainBeat ? 1760 : 1318);
-        osc1.type = 'sine';
-        osc2.type = 'sine';
-        osc1.frequency.setValueAtTime(f, time);
-        osc2.frequency.setValueAtTime(f * 2.756, time);
-        gain.gain.setValueAtTime(Math.max(baseVol * 0.7, 0.001), time);
-        gain.gain.exponentialRampToValueAtTime(0.0001, time + 0.095);
-        osc1.connect(gain);
-        osc2.connect(gain);
-        gain.connect(appMixBus);
-        osc1.start(time);
-        osc2.start(time);
-        osc1.stop(time + 0.1);
-        osc2.stop(time + 0.1);
+        scheduleMetronomeClick.bufCache.set(key, buf);
+        return buf;
       }
 
+      function scheduleMetronomeClick(time, isMainBeat, isAccent) {
+        const tone = state.metroTone;
+        const sr = audioCtx.sampleRate || 48000;
+        const tier = isAccent ? 'accent' : (isMainBeat ? 'main' : 'sub');
+        let subFactor = 1.0;
+        if (!isMainBeat) {
+          subFactor = state.subdivision === 2 ? state.subVol8
+                    : state.subdivision === 3 ? state.subVol3
+                    : state.subdivision === 4 ? state.subVol16
+                    : 0;
+          if (subFactor <= 0.001) return; // True mute when off-beat volume is 0%
+        }
+        const baseVol = 0.65 * subFactor * state.metroVolume;
+        if (baseVol <= 0.0005) return;
+        const gainScale = {
+          electronic_high: 1.05,
+          electronic_std: 0.90,
+          woodblock: 1.00,
+          rimshot: 1.15,
+          bell: 1.40
+        }[tone] || 1.0;
+
+        const buf = getMetronomeBuffer(tone, tier, sr);
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const gain = audioCtx.createGain();
+        gain.gain.value = Math.max(baseVol * gainScale, 0.001);
+        src.connect(gain);
+        gain.connect(appMixBus);
+        // Snap playback start to nearest sample boundary for 100% identical timbre on every beat
+        const snappedTime = Math.max(audioCtx.currentTime, Math.round(time * sr) / sr);
+        src.start(snappedTime);
+      }
       function metronomeScheduler() {
         if (!audioCtx || !state.metroRunning || audioCtx.state !== 'running') return;
         const lookaheadSec = 0.1;
@@ -2152,7 +2241,8 @@
       }
 
       async function requestMicStream(forTuner = false) {
-        // Keep iOS audioSession compatible with both playback and mic capture ('auto')
+        // Pause silent playback keep-alive and keep iOS audioSession compatible with mic capture ('auto')
+        pauseIosSilentKeepAlive();
         setIosAudioSession('auto');
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           const e = new Error('HTTPS環境またはマイク対応ブラウザで開いてください');
@@ -2220,7 +2310,7 @@
           tunerSmoothFreq = null;
           const bar = document.getElementById('tunerInputBar');
           if (bar) bar.style.width = '0%';
-          syncIosAudioSession();
+          unlockIosPlaybackSession();
           btn.textContent = 'マイク起動';
           btn.className = 'hw-btn active-cyan px-4 py-2.5 rounded-xl text-xs font-bold shrink-0';
           dot.className = 'w-2 h-2 rounded-full bg-slate-600';
@@ -2450,7 +2540,7 @@
         document.getElementById('micLevelBar').style.width = '0%';
         const clip = document.getElementById('micClipBadge');
         clip.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-slate-800 text-slate-500';
-        syncIosAudioSession();
+        unlockIosPlaybackSession();
       }
 
       function startMicLevelMeter() {
@@ -2924,15 +3014,59 @@
             setBpm(60000 / avgMs);
           }
         });
-        document.getElementById('timeSigSelect').addEventListener('change', (e) => {
+        const timeSigSelectEl = document.getElementById('timeSigSelect');
+        timeSigSelectEl.value = String(state.beatsPerBar);
+        timeSigSelectEl.addEventListener('change', (e) => {
           state.beatsPerBar = parseInt(e.target.value, 10);
           currentSubBeat = 0;
+          savePrefs();
           renderBeatLeds();
         });
-        document.getElementById('subdivSelect').addEventListener('change', (e) => {
+        const subdivSelectEl = document.getElementById('subdivSelect');
+        subdivSelectEl.value = String(state.subdivision);
+        function syncSubVolHighlights() {
+          [2, 3, 4].forEach(n => {
+            const box = document.getElementById(`subVolBox${n}`);
+            if (!box) return;
+            const active = state.subdivision === n;
+            box.classList.toggle('border-cyan-500/60', active);
+            box.classList.toggle('bg-cyan-950/30', active);
+            box.classList.toggle('border-slate-800', !active);
+            box.classList.toggle('bg-[#11161d]', !active);
+          });
+        }
+        subdivSelectEl.addEventListener('change', (e) => {
           state.subdivision = parseInt(e.target.value, 10);
           currentSubBeat = 0;
+          savePrefs();
+          syncSubVolHighlights();
         });
+
+        const subVolConfigs = [
+          { sub: 2, key: 'subVol8', sliderId: 'subVol8Slider', labelId: 'subVol8Label' },
+          { sub: 3, key: 'subVol3', sliderId: 'subVol3Slider', labelId: 'subVol3Label' },
+          { sub: 4, key: 'subVol16', sliderId: 'subVol16Slider', labelId: 'subVol16Label' }
+        ];
+        subVolConfigs.forEach(({ sub, key, sliderId, labelId }) => {
+          const sl = document.getElementById(sliderId);
+          const lbl = document.getElementById(labelId);
+          sl.value = state[key];
+          lbl.textContent = `${Math.round(state[key] * 100)}%`;
+          sl.addEventListener('input', (e) => {
+            const v = Math.max(0, Math.min(1, parseFloat(e.target.value) || 0));
+            state[key] = v;
+            lbl.textContent = `${Math.round(v * 100)}%`;
+            // Like a real Harmony Director fader, raising a subdivision slider activates that subdivision
+            if (v > 0 && state.subdivision !== sub) {
+              state.subdivision = sub;
+              subdivSelectEl.value = String(sub);
+              currentSubBeat = 0;
+              syncSubVolHighlights();
+            }
+            savePrefs();
+          });
+        });
+        syncSubVolHighlights();
         const metroToneSelect = document.getElementById('metroToneSelect');
         metroToneSelect.value = state.metroTone;
         metroToneSelect.addEventListener('change', (e) => {
@@ -3028,7 +3162,7 @@
           if (e && e.target && e.target.closest && e.target.closest('#tunerToggleBtn, #recToggleBtn, #micCheckBtn')) {
             return;
           }
-          if (!audioCtx || audioCtx.state !== 'running' || !iosAudioUnlocked) {
+          if (!audioCtx || audioCtx.state !== 'running' || (isIOSDevice && !iosAudioUnlocked)) {
             ensureAudio();
           }
         };
@@ -3062,7 +3196,11 @@
         document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
         document.addEventListener('dblclick', (e) => e.preventDefault(), { passive: false });
         document.addEventListener('visibilitychange', () => {
-          if (document.visibilityState === 'visible') {
+          if (document.visibilityState === 'hidden') {
+            iosAudioUnlocked = false;
+          } else if (document.visibilityState === 'visible') {
+            iosAudioUnlocked = false;
+            syncIosAudioSession();
             if (audioCtx && audioCtx.state !== 'running' && (state.metroRunning || state.tunerRunning)) {
               try { audioCtx.resume().then(updateAudioBadge).catch(() => {}); } catch (e) {}
             }
